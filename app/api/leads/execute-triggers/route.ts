@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createServerSupabaseClient } from '@/lib/supabase-server'
 import { createSmtpTransport } from '@/lib/mailer'
+import { canSeePos } from '@/lib/lead-visibility'
 
 export async function POST(req: NextRequest) {
   try {
@@ -22,7 +23,7 @@ export async function POST(req: NextRequest) {
     // Fetch lead details with related people and businesses
     const { data: lead, error: leadError } = await supabase
       .from('leads')
-      .select('id, business_name, owner_name, owner_id, business_id, assigned_rep_id, owner:people(name, email), business:businesses(business_name)')
+      .select('id, business_name, owner_name, owner_id, business_id, assigned_rep_id, pos_system, owner:people(name, email), business:businesses(business_name)')
       .eq('id', leadId)
       .single()
 
@@ -97,13 +98,21 @@ export async function POST(req: NextRequest) {
       if (trigger.recipient_type === 'assigned_rep' && lead.assigned_rep_id) {
         const { data: rep, error: repError } = await supabase
           .from('users')
-          .select('email, name')
+          .select('email, name, restricted_pos_systems')
           .eq('id', lead.assigned_rep_id)
           .single()
 
         if (repError) {
           console.error(`[Triggers] Failed to fetch rep: ${repError.message}`)
           executionLog.push({ trigger: trigger.id, error: `Rep fetch failed: ${repError.message}` })
+          continue
+        }
+
+        // The rep receiving this is not the user who moved the stage, so RLS on
+        // the lead above says nothing about what the rep may see.
+        if (rep && !canSeePos(lead.pos_system, rep.restricted_pos_systems ?? [])) {
+          console.log(`[Triggers] Skipping rep ${rep.email}: restricted POS system`)
+          executionLog.push({ trigger: trigger.id, skipped: 'recipient restricted from this POS system' })
           continue
         }
 

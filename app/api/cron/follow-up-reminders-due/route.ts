@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSmtpTransport } from '@/lib/mailer'
 import { createClient } from '@supabase/supabase-js'
+import { getRestrictedPosByUser, canSeePos } from '@/lib/lead-visibility'
 
 export const runtime = 'nodejs'
 
@@ -33,7 +34,7 @@ export async function GET(req: NextRequest) {
     // Find all leads with next_follow_up = today, grouped by assigned rep
     const { data: dueTodayLeads, error: leadsError } = await supabase
       .from('leads')
-      .select('id, business_name, owner_name, assigned_rep_id, owner:people(name), business:businesses(business_name)')
+      .select('id, business_name, owner_name, assigned_rep_id, pos_system, owner:people(name), business:businesses(business_name)')
       .eq('next_follow_up', today)
       .not('assigned_rep_id', 'is', null)
 
@@ -46,10 +47,17 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ message: 'No follow-ups due today', emailsSent: 0 })
     }
 
-    // Group leads by assigned_rep_id
+    // Group leads by assigned_rep_id. The service role bypasses RLS, so the
+    // per-user POS restriction has to be applied here by hand.
+    const restrictedByUser = await getRestrictedPosByUser(
+      supabase,
+      dueTodayLeads.map(l => l.assigned_rep_id).filter(Boolean) as string[]
+    )
+
     const leadsByRep: Record<string, any[]> = {}
     for (const lead of dueTodayLeads) {
       if (!lead.assigned_rep_id) continue
+      if (!canSeePos(lead.pos_system, restrictedByUser[lead.assigned_rep_id])) continue
       if (!leadsByRep[lead.assigned_rep_id]) {
         leadsByRep[lead.assigned_rep_id] = []
       }

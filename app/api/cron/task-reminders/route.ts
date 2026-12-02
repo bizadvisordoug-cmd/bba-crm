@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSmtpTransport } from '@/lib/mailer'
 import { createClient } from '@supabase/supabase-js'
+import { getRestrictedPosByUser, canSeePos } from '@/lib/lead-visibility'
 
 export const runtime = 'nodejs'
 
@@ -27,7 +28,7 @@ export async function GET(req: NextRequest) {
     // Find all incomplete tasks due today or overdue, grouped by assigned person
     const { data: tasks, error: tasksError } = await supabase
       .from('tasks')
-      .select('id, lead_id, assigned_to, title, type, due_date, lead:leads(business_name)')
+      .select('id, lead_id, assigned_to, title, type, due_date, lead:leads(business_name, pos_system)')
       .eq('completed', false)
       .lte('due_date', todayEnd)
       .not('assigned_to', 'is', null)
@@ -51,10 +52,18 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ message: 'No urgent tasks', emailsSent: 0 })
     }
 
-    // Group tasks by assigned_to
+    // Group tasks by assigned_to. A task naming a lead the assignee may not see
+    // is skipped: the service role bypasses the RLS policy that would hide it.
+    // A standalone task carries no lead and is always included.
+    const restrictedByUser = await getRestrictedPosByUser(
+      supabase,
+      relevantTasks.map((t: any) => t.assigned_to).filter(Boolean) as string[]
+    )
+
     const tasksByPerson: Record<string, any[]> = {}
     for (const task of relevantTasks) {
       if (!task.assigned_to) continue
+      if (!canSeePos(task.lead?.pos_system, restrictedByUser[task.assigned_to])) continue
       if (!tasksByPerson[task.assigned_to]) {
         tasksByPerson[task.assigned_to] = []
       }

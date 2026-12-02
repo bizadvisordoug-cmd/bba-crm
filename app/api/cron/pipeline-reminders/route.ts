@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSmtpTransport } from '@/lib/mailer'
+import { canSeePos } from '@/lib/lead-visibility'
 import { createServerSupabaseClient } from '@/lib/supabase-server'
 
 export const runtime = 'nodejs'
@@ -41,10 +42,12 @@ export async function GET(req: NextRequest) {
       // Get user email
       const { data: user, error: userError } = await supabase
         .from('users')
-        .select('id, name, email')
+        .select('id, name, email, restricted_pos_systems')
         .eq('id', userId)
         .single()
       if (userError || !user?.email) continue
+
+      const restricted: string[] = user.restricted_pos_systems ?? []
 
       const stageMap: Record<string, any[]> = {}
 
@@ -55,14 +58,18 @@ export async function GET(req: NextRequest) {
         // Find stale leads in this stage assigned to this user
         const { data: staleLeads } = await supabase
           .from('leads')
-          .select('id, business_name, owner_name')
+          .select('id, business_name, owner_name, pos_system')
           .eq('pipeline_stage', reminder.pipeline_stage)
           .eq('assigned_rep_id', userId)
           .lt('updated_at', thresholdDate.toISOString())
           .neq('pipeline_stage', 'Active Client')
 
-        if (staleLeads && staleLeads.length > 0) {
-          stageMap[reminder.pipeline_stage] = staleLeads
+        // Applied here as well as in RLS, so the restriction holds whichever
+        // credentials this route ends up running under.
+        const visible = (staleLeads ?? []).filter(l => canSeePos(l.pos_system, restricted))
+
+        if (visible.length > 0) {
+          stageMap[reminder.pipeline_stage] = visible
         }
       }
 
