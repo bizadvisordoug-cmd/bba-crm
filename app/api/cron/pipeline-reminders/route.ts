@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createSmtpTransport } from '@/lib/mailer'
-import { canSeePos } from '@/lib/lead-visibility'
-import { createServerSupabaseClient } from '@/lib/supabase-server'
+import { getRestrictedPosByUser, canSeePos } from '@/lib/lead-visibility'
+import { createClient } from '@supabase/supabase-js'
 
 export const runtime = 'nodejs'
 
@@ -13,13 +13,27 @@ export async function GET(req: NextRequest) {
   }
 
   try {
-    const supabase = await createServerSupabaseClient()
+    // Service role, so the queries run without a session. This route used to
+    // use the cookie-based client, but a cron request carries no cookies:
+    // auth.uid() was NULL, every RLS policy matched nothing, and the job
+    // quietly emailed no one. The POS restriction is applied in code below,
+    // because the service role bypasses RLS by design.
+    const supabase = createClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL || '',
+      process.env.SUPABASE_SERVICE_ROLE_KEY || '',
+      { auth: { persistSession: false } }
+    )
 
     // Get all users with enabled reminders
-    const { data: reminders } = await supabase
+    const { data: reminders, error: remindersError } = await supabase
       .from('pipeline_reminder_settings')
       .select('user_id, pipeline_stage, reminder_days, enabled')
       .eq('enabled', true)
+
+    if (remindersError) {
+      console.error('[Pipeline Reminders] Settings query error:', remindersError)
+      return NextResponse.json({ error: 'Failed to query reminder settings' }, { status: 500 })
+    }
 
     if (!reminders || reminders.length === 0) {
       return NextResponse.json({ message: 'No reminders enabled' })
@@ -38,16 +52,24 @@ export async function GET(req: NextRequest) {
     // For each user, find their stale leads
     const emailsByUser: Record<string, { email: string; stageMap: Record<string, any[]> }> = {}
 
+    // Read once for every recipient, and separately from the email address: a
+    // missing column (migration 038 not applied yet) must not take the address
+    // query down with it and silently skip everyone.
+    const restrictedByUser = await getRestrictedPosByUser(
+      supabase,
+      Object.keys(remindersByUser)
+    )
+
     for (const [userId, userReminders] of Object.entries(remindersByUser)) {
       // Get user email
       const { data: user, error: userError } = await supabase
         .from('users')
-        .select('id, name, email, restricted_pos_systems')
+        .select('id, name, email')
         .eq('id', userId)
         .single()
       if (userError || !user?.email) continue
 
-      const restricted: string[] = user.restricted_pos_systems ?? []
+      const restricted = restrictedByUser[userId] ?? []
 
       const stageMap: Record<string, any[]> = {}
 
@@ -85,17 +107,29 @@ export async function GET(req: NextRequest) {
     // Send emails to each user
     let emailsSent = 0
 
-    // This route is the odd one out: its SMTP comes from env vars, not a user
-    // row. Same transport rules apply, so it goes through the same helper.
-    const transporter = createSmtpTransport({
-      smtp_host: process.env.SMTP_HOST,
-      smtp_port: parseInt(process.env.SMTP_PORT || '587'),
-      smtp_user: process.env.SMTP_USER,
-      smtp_pass: process.env.SMTP_PASS,
-      smtp_ssl:  process.env.SMTP_SSL === 'true',
-    })
+    // SMTP comes from an admin's saved settings, the same source the other
+    // reminder jobs use. This route read SMTP_HOST/PORT/USER/PASS from the
+    // environment instead, and nothing else in the app sets those, so it had
+    // no host to connect to even once it found leads to report.
+    const { data: adminUsers, error: adminError } = await supabase
+      .from('users')
+      .select('id, smtp_host, smtp_port, smtp_user, smtp_pass, smtp_ssl, name, role')
+      .in('role', ['owner', 'vp_operations'])
 
-    for (const [userId, { email, stageMap }] of Object.entries(emailsByUser)) {
+    if (adminError) {
+      console.error('[Pipeline Reminders] Admin query error:', adminError)
+      return NextResponse.json({ error: 'Failed to get admin config' }, { status: 500 })
+    }
+
+    const smtpConfig = adminUsers?.find(u => u.smtp_host && u.smtp_user && u.smtp_pass)
+    if (!smtpConfig) {
+      console.warn('[Pipeline Reminders] No SMTP configured')
+      return NextResponse.json({ error: 'SMTP not configured' }, { status: 500 })
+    }
+
+    const transporter = createSmtpTransport(smtpConfig)
+
+    for (const { email, stageMap } of Object.values(emailsByUser)) {
       // Build email body
       let emailBody = `<h2>Pipeline Reminders — ${new Date().toLocaleDateString()}</h2><p>The following leads have been in their current stage for longer than your configured reminder threshold:</p>`
 
@@ -112,20 +146,20 @@ export async function GET(req: NextRequest) {
 
       try {
         await transporter.sendMail({
-          from: process.env.SMTP_USER,
+          from: smtpConfig.smtp_user,
           to: email,
           subject: `Pipeline Reminders — ${new Date().toLocaleDateString()}`,
           html: emailBody,
         })
         emailsSent++
       } catch (err) {
-        console.error(`Failed to send reminder email to ${email}:`, err)
+        console.error(`[Pipeline Reminders] Failed to send email to ${email}:`, err)
       }
     }
 
     return NextResponse.json({ success: true, emailsSent })
   } catch (err) {
-    console.error('Cron job failed:', err)
+    console.error('[Pipeline Reminders] Cron job failed:', err)
     return NextResponse.json({ error: String(err) }, { status: 500 })
   }
 }
