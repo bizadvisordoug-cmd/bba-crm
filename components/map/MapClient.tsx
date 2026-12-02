@@ -9,7 +9,7 @@ import { PageHeader } from '@/components/layout/PageHeader'
 import { GlassCard } from '@/components/ui/GlassCard'
 import { Button } from '@/components/ui/Button'
 import { StageBadge } from '@/components/ui/Badge'
-import { POS_SYSTEMS } from '@/lib/utils'
+import { getPOSSystems } from '@/lib/pos-systems'
 import { LeadDrawer } from '@/components/crm/LeadDrawer'
 
 const SOURCE_ID     = 'leads-source'
@@ -58,9 +58,13 @@ export function MapClient({ leads, reps, isAdmin, canDeleteLeads, currentUserId 
   const [filterRep,    setFilterRep]    = useState('')
   const [filterStatus, setFilterStatus] = useState('')
   const [filterPOS,    setFilterPOS]    = useState('')
+  const [posSystems,   setPosSystems]   = useState<string[]>([])
   const [selectedLead, setSelectedLead] = useState<any | null>(null)
   const [drawerOpen,   setDrawerOpen]   = useState(false)
   const [showFilters,  setShowFilters]  = useState(false)
+
+  // The allowed POS list is per user, so it is fetched rather than imported
+  useEffect(() => { getPOSSystems().then(setPosSystems) }, [])
   const mapboxToken = process.env.NEXT_PUBLIC_MAPBOX_TOKEN
 
   const filtered = useMemo(() => localLeads.filter(l => {
@@ -269,7 +273,7 @@ export function MapClient({ leads, reps, isAdmin, canDeleteLeads, currentUserId 
                     style={{ background: '#1a1f2e', color: '#e2e8f8', border: '1px solid rgba(255,255,255,0.15)', borderRadius: '8px', padding: '8px 12px', width: '100%', cursor: 'pointer', appearance: 'auto' }}
                   >
                     <option value="">All</option>
-                    {POS_SYSTEMS.map(s => <option key={s} value={s}>{s}</option>)}
+                    {posSystems.map(s => <option key={s} value={s}>{s}</option>)}
                   </select>
                 </div>
               </GlassCard>

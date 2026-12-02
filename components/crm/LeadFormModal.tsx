@@ -6,7 +6,8 @@ import { Button } from '@/components/ui/Button'
 import { Input, Select, Textarea } from '@/components/ui/Input'
 import { SearchableSelect } from '@/components/ui/SearchableSelect'
 import { createClient } from '@/lib/supabase'
-import { PIPELINE_STAGES, POS_SYSTEMS, LEAD_SOURCES, formatPhoneNumber } from '@/lib/utils'
+import { PIPELINE_STAGES, LEAD_SOURCES, formatPhoneNumber } from '@/lib/utils'
+import { getPOSSystems } from '@/lib/pos-systems'
 import { geocodeAddress } from '@/lib/geocode'
 import type { Lead, Person, Business } from '@/types'
 import { ChevronRight, ChevronLeft } from 'lucide-react'
@@ -29,6 +30,7 @@ export function LeadFormModal({ open, onClose, onCreate, reps, currentUserId, in
   const [businesses, setBusinesses] = useState<Business[]>([])
   const [peopleLoading, setPeopleLoading] = useState(false)
   const [businessesLoading, setBusinessesLoading] = useState(false)
+  const [posSystems, setPosSystems] = useState<string[]>([])
 
   const [form, setForm] = useState({
     owner_id: initialData?.owner_id || '',
@@ -80,6 +82,8 @@ export function LeadFormModal({ open, onClose, onCreate, reps, currentUserId, in
       setPeopleLoading(false)
     }
     loadData()
+    // The allowed POS list is per user, so it is fetched rather than imported
+    getPOSSystems().then(setPosSystems)
   }, [open])
 
   useEffect(() => {
@@ -372,7 +376,7 @@ export function LeadFormModal({ open, onClose, onCreate, reps, currentUserId, in
                 label="Suggested POS System"
                 value={form.pos_system}
                 onChange={e => set('pos_system', e.target.value)}
-                options={POS_SYSTEMS.map(p => ({ value: p, label: p }))}
+                options={posSystems.map(p => ({ value: p, label: p }))}
                 placeholder="Select suggested POS..."
               />
             </div>

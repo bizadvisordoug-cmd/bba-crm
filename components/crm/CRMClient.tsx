@@ -12,7 +12,8 @@ import { Avatar } from '@/components/ui/Avatar'
 import { LeadDrawer } from '@/components/crm/LeadDrawer'
 import { LeadFormModal } from '@/components/crm/LeadFormModal'
 import { LeadImportModal } from '@/components/crm/LeadImportModal'
-import { formatDate, formatCurrency, isOverdue, PIPELINE_STAGES, POS_SYSTEMS } from '@/lib/utils'
+import { formatDate, formatCurrency, isOverdue, PIPELINE_STAGES } from '@/lib/utils'
+import { getPOSSystems } from '@/lib/pos-systems'
 import type { Lead, PipelineStage, LeadStatus } from '@/types'
 
 interface CRMClientProps {
@@ -31,7 +32,11 @@ export function CRMClient({ leads: initialLeads, currentUserId, isAdmin, canDele
   const [filterStage, setFilterStage] = useState('')
   const [filterStatus, setFilterStatus] = useState('')
   const [filterPOS, setFilterPOS] = useState('')
+  const [posSystems, setPosSystems] = useState<string[]>([])
   const [selectedLead, setSelectedLead] = useState<Lead | null>(null)
+
+  // The allowed POS list is per user, so it is fetched rather than imported
+  useEffect(() => { getPOSSystems().then(setPosSystems) }, [])
 
   // Handle lead query parameter from URL
   useEffect(() => {
@@ -271,7 +276,7 @@ export function CRMClient({ leads: initialLeads, currentUserId, isAdmin, canDele
                   style={{ background: '#1a1f2e', color: '#e2e8f8', border: '1px solid rgba(255,255,255,0.15)', borderRadius: '8px', padding: '8px 12px', width: '100%', cursor: 'pointer', appearance: 'auto' }}
                 >
                   <option value="">All Suggested POS</option>
-                  {POS_SYSTEMS.map(s => <option key={s} value={s}>{s}</option>)}
+                  {posSystems.map(s => <option key={s} value={s}>{s}</option>)}
                 </select>
                 {(filterRep || filterStage || filterStatus || filterPOS) && (
                   <Button
