@@ -25,10 +25,18 @@
   --font-sans: 'DM Sans', system-ui, sans-serif;
 }
 
-* {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
+/* Layered deliberately. Unlayered CSS outranks every @layer regardless of
+   specificity, and `@import "tailwindcss"` puts utilities in @layer utilities
+   — so while this reset sat outside a layer it silently cancelled every p-*
+   and m-* utility in the app. Inside @layer base it resets the defaults and
+   loses to utilities, which is the intent. (Tailwind's own preflight already
+   does this; it is kept so the reset survives preflight being disabled.) */
+@layer base {
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
 }
 
 html {
@@ -197,19 +205,4 @@ select option {
     width: 40px;
     height: 40px;
   }
-}
-
-/* Drawer body padding.
-   Written as a plain class rather than Tailwind's p-4 / sm:p-6, because the
-   `* { margin: 0; padding: 0 }` reset above is unlayered and `@import
-   "tailwindcss"` puts utilities in @layer utilities — unlayered CSS wins over
-   any layer, so every p-* and m-* utility in this app computes to 0. This rule
-   is unlayered too, so it applies. The large bottom padding on phones clears
-   the fixed mobile nav, which draws over the drawer. */
-.drawer-body {
-  padding: 1rem;
-  padding-bottom: 6rem;
-}
-@media (min-width: 640px) {
-  .drawer-body { padding: 1.5rem; }
 }

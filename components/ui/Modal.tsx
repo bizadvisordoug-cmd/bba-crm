@@ -146,9 +146,9 @@ export function Drawer({ open, onClose, title, children, side = 'right', width =
                 </button>
               </div>
             )}
-            {/* .drawer-body, not p-4/sm:p-6 — see globals.css: the unlayered
-                `*` reset cancels every Tailwind padding utility in this app. */}
-            <div className="drawer-body">{children}</div>
+            {/* Extra bottom padding on phones: the fixed mobile nav draws over
+                this panel and would hide the end of a long record. */}
+            <div className="p-4 pb-24 sm:p-6 sm:pb-6">{children}</div>
           </motion.div>
         </div>
       )}
