@@ -5,7 +5,7 @@ import { motion } from 'framer-motion'
 import {
   Phone, Mail, MapPin, Calendar, DollarSign, FileText,
   Edit3, Save, X, Building2, User, AlertTriangle, CheckCircle,
-  Clock, Tag, RefreshCw, Send, Trash2, Upload, ExternalLink, Download,
+  Clock, Tag, RefreshCw, Send, Trash2, Upload, ExternalLink, Download, Crosshair,
 } from 'lucide-react'
 import { Drawer } from '@/components/ui/Modal'
 import { Button } from '@/components/ui/Button'
@@ -14,6 +14,7 @@ import { SearchableSelect } from '@/components/ui/SearchableSelect'
 import { StageBadge, StatusBadge, Badge } from '@/components/ui/Badge'
 import { Avatar } from '@/components/ui/Avatar'
 import { NotesSection } from '@/components/crm/NotesSection'
+import { LogVisitModal } from '@/components/crm/LogVisitModal'
 import { ReferralSection } from '@/components/crm/ReferralSection'
 import { createClient } from '@/lib/supabase'
 import { formatDate, formatCurrency, formatPercent, isOverdue, PIPELINE_STAGES, LEAD_SOURCES } from '@/lib/utils'
@@ -42,6 +43,9 @@ export function LeadDrawer({ lead, open, onClose, onUpdate, onDelete, reps, isAd
   const [form, setForm] = useState<Partial<Lead>>(lead)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [posSystems, setPosSystems] = useState<string[]>([])
+  const [loggingVisit, setLoggingVisit] = useState(false)
+  // Bumped after a check-in so the Notes tab refetches when it is next opened
+  const [visitNonce, setVisitNonce] = useState(0)
 
   // Helper to format date for input display (avoids timezone conversion)
   const formatDateForInput = (dateStr: string | null | undefined): string => {
@@ -418,6 +422,34 @@ export function LeadDrawer({ lead, open, onClose, onUpdate, onDelete, reps, isAd
         )}
       </div>
 
+      {/* Check-in — the action a rep takes most often, and the one they need
+          without hunting through tabs while standing outside the business. */}
+      {!editing && (
+        <div className="mb-5">
+          <Button
+            variant="secondary"
+            className="w-full sm:w-auto"
+            icon={<Crosshair size={14} />}
+            onClick={() => setLoggingVisit(true)}
+          >
+            Log a visit
+          </Button>
+        </div>
+      )}
+
+      <LogVisitModal
+        open={loggingVisit}
+        onClose={() => setLoggingVisit(false)}
+        leadId={lead.id}
+        leadName={lead.business?.business_name || lead.business_name || 'this lead'}
+        currentUserId={currentUserId}
+        onLogged={() => {
+          setVisitNonce(n => n + 1)
+          // last_contacted is moved by a trigger, so the row in hand is stale.
+          setActiveTab('notes')
+        }}
+      />
+
       {/* Tabs */}
       <div className="flex gap-1 mb-5 p-1 rounded-xl bg-white/[0.03] border border-white/[0.06]">
         {tabs.map(t => (
@@ -715,7 +747,12 @@ export function LeadDrawer({ lead, open, onClose, onUpdate, onDelete, reps, isAd
 
       {/* Notes Tab */}
       {activeTab === 'notes' && (
-        <NotesSection leadId={lead.id} currentUserId={currentUserId} />
+        <NotesSection
+          key={visitNonce}
+          leadId={lead.id}
+          leadName={lead.business?.business_name || lead.business_name || undefined}
+          currentUserId={currentUserId}
+        />
       )}
 
       {/* Documents Tab */}

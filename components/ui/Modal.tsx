@@ -74,7 +74,12 @@ export function Modal({ open, onClose, title, children, size = 'md', className }
                 </button>
               </div>
             )}
-            <div className={title ? 'p-6' : ''}>{children}</div>
+            {/* pb-24 on mobile only: MobileNav is fixed to the bottom of the
+                viewport, and a modal scrolled to its end otherwise leaves its
+                last row — usually the submit button — within a couple of pixels
+                of the nav, or behind it once a device adds a safe-area inset.
+                Same reason the Drawer carries this padding. */}
+            <div className={title ? 'p-6 pb-24 sm:pb-6' : ''}>{children}</div>
           </motion.div>
         </div>
       )}

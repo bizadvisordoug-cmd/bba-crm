@@ -1,10 +1,13 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { Plus, Trash2, FileText } from 'lucide-react'
+import { Plus, Trash2, FileText, MapPin, Crosshair } from 'lucide-react'
 import { createClient } from '@/lib/supabase'
 import { Button } from '@/components/ui/Button'
 import { Textarea } from '@/components/ui/Input'
+import { LogVisitModal } from '@/components/crm/LogVisitModal'
+import { VISIT_OUTCOMES, formatAccuracy } from '@/lib/visits'
+import type { LeadNote } from '@/types'
 
 const NOTE_TYPES = [
   { value: 'call', label: 'Call' },
@@ -14,16 +17,16 @@ const NOTE_TYPES = [
   { value: 'other', label: 'Other' },
 ]
 
-interface Note {
-  id: string
-  content: string
-  note_type: string
-  created_at: string
-  user_id: string
+interface NotesSectionProps {
+  leadId: string
+  currentUserId: string
+  /** Shown in the check-in modal's title, so the rep can see what they are logging against. */
+  leadName?: string
 }
 
-export function NotesSection({ leadId, currentUserId }: { leadId: string; currentUserId: string }) {
-  const [notes, setNotes] = useState<Note[]>([])
+export function NotesSection({ leadId, currentUserId, leadName }: NotesSectionProps) {
+  const [notes, setNotes] = useState<LeadNote[]>([])
+  const [loggingVisit, setLoggingVisit] = useState(false)
   const [loading, setLoading] = useState(true)
   const [newNote, setNewNote] = useState('')
   const [newNoteType, setNewNoteType] = useState<string>('other')
@@ -78,6 +81,26 @@ export function NotesSection({ leadId, currentUserId }: { leadId: string; curren
 
   return (
     <div className="space-y-4">
+      {/* Check-in — the one action a rep takes standing outside the business,
+          so it gets its own button rather than being buried in the type select */}
+      <Button
+        variant="secondary"
+        className="w-full"
+        icon={<Crosshair size={14} />}
+        onClick={() => setLoggingVisit(true)}
+      >
+        Log a visit
+      </Button>
+
+      <LogVisitModal
+        open={loggingVisit}
+        onClose={() => setLoggingVisit(false)}
+        leadId={leadId}
+        leadName={leadName || 'this lead'}
+        currentUserId={currentUserId}
+        onLogged={fetchNotes}
+      />
+
       {/* Add Note Form */}
       <div className="space-y-3 p-4 rounded-xl bg-white/[0.03] border border-white/[0.06]">
         <div className="flex gap-2">
@@ -127,6 +150,13 @@ export function NotesSection({ leadId, currentUserId }: { leadId: string; curren
                     <span className="inline-block px-2 py-0.5 rounded text-xs font-medium bg-purple-500/20 text-purple-300">
                       {NOTE_TYPES.find(t => t.value === note.note_type)?.label || note.note_type}
                     </span>
+                    {note.outcome && (
+                      <span className={`inline-block px-2 py-0.5 rounded text-xs font-medium ${
+                        VISIT_OUTCOMES.find(o => o.value === note.outcome)?.tone || 'badge-gray'
+                      }`}>
+                        {VISIT_OUTCOMES.find(o => o.value === note.outcome)?.label || note.outcome}
+                      </span>
+                    )}
                     <span className="text-xs" style={{ color: 'var(--text-muted)' }}>
                       {new Date(note.created_at).toLocaleString()}
                     </span>
@@ -134,6 +164,19 @@ export function NotesSection({ leadId, currentUserId }: { leadId: string; curren
                   <p className="text-sm whitespace-pre-wrap" style={{ color: 'var(--text-secondary)' }}>
                     {note.content}
                   </p>
+                  {note.visit_lat != null && note.visit_lng != null && (
+                    <a
+                      href={`https://www.google.com/maps/search/?api=1&query=${note.visit_lat},${note.visit_lng}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 mt-2 text-[11px] tabular-nums hover:text-purple-400 transition-colors"
+                      style={{ color: 'var(--text-muted)' }}
+                    >
+                      <MapPin size={10} />
+                      {Number(note.visit_lat).toFixed(5)}, {Number(note.visit_lng).toFixed(5)}
+                      {note.visit_accuracy_m != null && ` ${formatAccuracy(Number(note.visit_accuracy_m))}`}
+                    </a>
+                  )}
                 </div>
                 {note.user_id === currentUserId && (
                   <button

@@ -1,3 +1,8 @@
+// VisitOutcome is defined alongside the outcome list and its labels in
+// lib/visits.ts, which has to stay in step with the CHECK constraint in
+// migration 040; re-declaring the union here would give it a second home.
+import type { VisitOutcome } from '@/lib/visits'
+
 export type UserRole = 'owner' | 'vp_operations' | 'salesperson'
 
 export interface User {
@@ -46,7 +51,7 @@ export interface POSSystemConfig {
   updated_at?: string
 }
 
-export type LeadSource = 'Referral' | 'Cold Call' | 'Cold Email' | 'Other'
+export type LeadSource = 'Referral' | 'Cold Call' | 'Cold Email' | 'Trade Show' | 'Canvassing' | 'Other'
 
 export interface Person {
   id: string
@@ -186,6 +191,29 @@ export interface Lead {
   lng?: number
   created_at: string
   updated_at: string
+}
+
+export type LeadNoteType = 'call' | 'site_visit' | 'email' | 'meeting' | 'other'
+
+/**
+ * A timestamped entry on a lead.
+ *
+ * A note with note_type 'site_visit' is a check-in: the visit_* columns and
+ * outcome are set, and a database trigger has moved the lead's last_contacted
+ * forward. See migration 040 and lib/visits.ts.
+ */
+export interface LeadNote {
+  id: string
+  lead_id: string
+  user_id: string
+  note_type: LeadNoteType
+  content: string
+  outcome?: VisitOutcome | null
+  visit_lat?: number | null
+  visit_lng?: number | null
+  visit_accuracy_m?: number | null
+  created_at: string
+  updated_at?: string
 }
 
 export interface Task {

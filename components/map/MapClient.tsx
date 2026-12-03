@@ -4,13 +4,17 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
 import mapboxgl from 'mapbox-gl'
 import 'mapbox-gl/dist/mapbox-gl.css'
-import { Filter, MapPin, Phone, User } from 'lucide-react'
+import { Crosshair, Filter, MapPin, Phone, Plus, User } from 'lucide-react'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { GlassCard } from '@/components/ui/GlassCard'
 import { Button } from '@/components/ui/Button'
 import { StageBadge } from '@/components/ui/Badge'
 import { getPOSSystems } from '@/lib/pos-systems'
 import { LeadDrawer } from '@/components/crm/LeadDrawer'
+import { LogVisitModal } from '@/components/crm/LogVisitModal'
+import { QuickAddLeadModal, type DroppedPin } from '@/components/map/QuickAddLeadModal'
+import { getCurrentPosition, PositionError } from '@/lib/visits'
+import type { Lead } from '@/types'
 
 const SOURCE_ID     = 'leads-source'
 const LAYER_CIRCLES = 'leads-circles'
@@ -63,6 +67,17 @@ export function MapClient({ leads, reps, isAdmin, canDeleteLeads, currentUserId 
   const [drawerOpen,   setDrawerOpen]   = useState(false)
   const [showFilters,  setShowFilters]  = useState(false)
   const [geoError,     setGeoError]     = useState<string | null>(null)
+  const [loggingVisit, setLoggingVisit] = useState(false)
+
+  // ── Dropping a pin to create a lead ──────────────────────────────────────
+  const [pin,          setPin]          = useState<DroppedPin | null>(null)
+  const [quickAddOpen, setQuickAddOpen] = useState(false)
+  const [acquiring,    setAcquiring]    = useState(false)
+  const [placing,      setPlacing]      = useState(false)
+  // Mapbox handlers are registered once, so they read the flag through a ref
+  // rather than closing over a value that was current at map-load time.
+  const placingRef = useRef(false)
+  useEffect(() => { placingRef.current = placing }, [placing])
 
   // The allowed POS list is per user, so it is fetched rather than imported
   useEffect(() => { getPOSSystems().then(setPosSystems) }, [])
@@ -182,6 +197,9 @@ export function MapClient({ leads, reps, isAdmin, canDeleteLeads, currentUserId 
 
       // ── Click handler — Mapbox layer event, zero camera side-effects ──
       m.on('click', LAYER_CIRCLES, (e) => {
+        // While placing, a tap anywhere means "put the pin here" — including a
+        // tap that happens to land on an existing lead's circle.
+        if (placingRef.current) return
         const id = e.features?.[0]?.properties?.id
         if (!id) return
         const lead = localLeadsRef.current.find((l: any) => l.id === id)
@@ -191,9 +209,23 @@ export function MapClient({ leads, reps, isAdmin, canDeleteLeads, currentUserId 
         }
       })
 
-      // Pointer cursor while hovering a pin
-      m.on('mouseenter', LAYER_CIRCLES, () => { m.getCanvas().style.cursor = 'pointer' })
-      m.on('mouseleave', LAYER_CIRCLES, () => { m.getCanvas().style.cursor = '' })
+      // Place-a-pin mode — registered after the layer handler above, which
+      // bows out while placing, so exactly one of the two ever acts on a tap.
+      m.on('click', (e) => {
+        if (!placingRef.current) return
+        setPlacing(false)
+        setPin({ lat: e.lngLat.lat, lng: e.lngLat.lng, source: 'tap' })
+        setQuickAddOpen(true)
+      })
+
+      // Pointer cursor while hovering a pin — but the crosshair wins while
+      // placing, since every point on the canvas is a target then.
+      m.on('mouseenter', LAYER_CIRCLES, () => {
+        if (!placingRef.current) m.getCanvas().style.cursor = 'pointer'
+      })
+      m.on('mouseleave', LAYER_CIRCLES, () => {
+        if (!placingRef.current) m.getCanvas().style.cursor = ''
+      })
 
       // Recompute canvas size — the flex container often finishes laying out
       // after Mapbox reads its dimensions, which leaves a blank map on mobile.
@@ -218,6 +250,43 @@ export function MapClient({ leads, reps, isAdmin, canDeleteLeads, currentUserId 
       m.remove()
     }
   }, [mapboxToken])
+
+  // Crosshair over the whole canvas while placing, so it is obvious the next
+  // tap goes somewhere rather than opening something.
+  useEffect(() => {
+    if (!mapLoaded || !map.current) return
+    map.current.getCanvas().style.cursor = placing ? 'crosshair' : ''
+  }, [placing, mapLoaded])
+
+  // "Lead here" — a lead at the rep's own position, which is the common case:
+  // they are standing in the doorway.
+  const addLeadAtMyLocation = async () => {
+    setAcquiring(true)
+    setGeoError(null)
+    setPlacing(false)
+    try {
+      const fix = await getCurrentPosition()
+      setPin({ lat: fix.lat, lng: fix.lng, accuracy: fix.accuracy, source: 'gps' })
+      setQuickAddOpen(true)
+      map.current?.flyTo({ center: [fix.lng, fix.lat], zoom: Math.max(map.current.getZoom(), 16) })
+    } catch (err) {
+      setGeoError(err instanceof PositionError ? err.message : 'Could not determine your location.')
+    } finally {
+      setAcquiring(false)
+    }
+  }
+
+  const handleLeadCreated = (lead: Lead) => {
+    setLocalLeads(prev => [...prev, lead])
+    setSelectedLead(lead)
+    setPin(null)
+    if (lead.lat != null && lead.lng != null) {
+      map.current?.flyTo({
+        center: [Number(lead.lng), Number(lead.lat)],
+        zoom: Math.max(map.current.getZoom(), 16),
+      })
+    }
+  }
 
   // ── Keep GeoJSON source in sync with active filters ─────────────────────
   useEffect(() => {
@@ -249,13 +318,30 @@ export function MapClient({ leads, reps, isAdmin, canDeleteLeads, currentUserId 
           title="Customer Map"
           subtitle={`${filtered.length} locations`}
           actions={
-            <Button
-              variant="secondary"
-              icon={<Filter size={14} />}
-              onClick={() => setShowFilters(!showFilters)}
-            >
-              Filters
-            </Button>
+            <>
+              <Button
+                variant="primary"
+                icon={<Crosshair size={14} />}
+                loading={acquiring}
+                onClick={addLeadAtMyLocation}
+              >
+                Lead here
+              </Button>
+              <Button
+                variant={placing ? 'primary' : 'secondary'}
+                icon={<Plus size={14} />}
+                onClick={() => { setPlacing(p => !p); setSelectedLead(null) }}
+              >
+                {placing ? 'Cancel' : 'Place pin'}
+              </Button>
+              <Button
+                variant="secondary"
+                icon={<Filter size={14} />}
+                onClick={() => setShowFilters(!showFilters)}
+              >
+                Filters
+              </Button>
+            </>
           }
         />
 
@@ -335,29 +421,56 @@ export function MapClient({ leads, reps, isAdmin, canDeleteLeads, currentUserId 
                 the element to height 0 (blank map). Inline style beats the sheet. */}
             <div ref={mapContainer} className="absolute inset-0" style={{ position: 'absolute', inset: 0 }} />
 
-            {/* Geolocation failure notice — sits clear of the controls top-right */}
-            {geoError && (
-              <motion.div
-                initial={{ opacity: 0, y: -8 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="absolute top-4 left-4 right-16 sm:right-auto sm:max-w-[320px] rounded-xl p-3 z-10 flex items-start gap-2"
-                style={{
-                  background: 'rgba(10,13,24,0.92)',
-                  border: '1px solid rgba(239,68,68,0.35)',
-                  backdropFilter: 'blur(20px)',
-                }}
-              >
-                <MapPin size={14} className="text-red-400 flex-shrink-0 mt-0.5" />
-                <span className="text-xs leading-snug" style={{ color: 'var(--text-secondary)' }}>
-                  {geoError}
-                </span>
-                <button
-                  onClick={() => setGeoError(null)}
-                  className="ml-auto flex-shrink-0 w-5 h-5 flex items-center justify-center rounded-full hover:bg-white/10 transition-colors text-[var(--text-muted)] hover:text-white text-xs"
-                  aria-label="Dismiss"
-                >✕</button>
-              </motion.div>
-            )}
+            {/* Notices — stacked so a geolocation error and the placing prompt
+                cannot land on top of each other, and clear of the controls
+                top-right. */}
+            <div className="absolute top-4 left-4 right-16 sm:right-auto sm:max-w-[320px] z-10 space-y-2">
+              {placing && (
+                <motion.div
+                  initial={{ opacity: 0, y: -8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  className="rounded-xl p-3 flex items-start gap-2"
+                  style={{
+                    background: 'rgba(10,13,24,0.92)',
+                    border: '1px solid rgba(124,58,237,0.45)',
+                    backdropFilter: 'blur(20px)',
+                  }}
+                >
+                  <Plus size={14} className="text-purple-400 flex-shrink-0 mt-0.5" />
+                  <span className="text-xs leading-snug" style={{ color: 'var(--text-secondary)' }}>
+                    Tap the map where the business is.
+                  </span>
+                  <button
+                    onClick={() => setPlacing(false)}
+                    className="ml-auto flex-shrink-0 w-5 h-5 flex items-center justify-center rounded-full hover:bg-white/10 transition-colors text-[var(--text-muted)] hover:text-white text-xs"
+                    aria-label="Cancel placing a pin"
+                  >✕</button>
+                </motion.div>
+              )}
+
+              {geoError && (
+                <motion.div
+                  initial={{ opacity: 0, y: -8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  className="rounded-xl p-3 flex items-start gap-2"
+                  style={{
+                    background: 'rgba(10,13,24,0.92)',
+                    border: '1px solid rgba(239,68,68,0.35)',
+                    backdropFilter: 'blur(20px)',
+                  }}
+                >
+                  <MapPin size={14} className="text-red-400 flex-shrink-0 mt-0.5" />
+                  <span className="text-xs leading-snug" style={{ color: 'var(--text-secondary)' }}>
+                    {geoError}
+                  </span>
+                  <button
+                    onClick={() => setGeoError(null)}
+                    className="ml-auto flex-shrink-0 w-5 h-5 flex items-center justify-center rounded-full hover:bg-white/10 transition-colors text-[var(--text-muted)] hover:text-white text-xs"
+                    aria-label="Dismiss"
+                  >✕</button>
+                </motion.div>
+              )}
+            </div>
 
             {/* React popup overlay — styled to match the glass design system */}
             {selectedLead && (
@@ -406,19 +519,50 @@ export function MapClient({ leads, reps, isAdmin, canDeleteLeads, currentUserId 
                   </a>
                 )}
 
-                <Button
-                  variant="primary"
-                  size="sm"
-                  className="w-full"
-                  onClick={() => setDrawerOpen(true)}
-                >
-                  View Lead
-                </Button>
+                <div className="flex gap-2">
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    className="flex-1"
+                    icon={<Crosshair size={13} />}
+                    onClick={() => setLoggingVisit(true)}
+                  >
+                    Log visit
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    className="flex-1"
+                    onClick={() => setDrawerOpen(true)}
+                  >
+                    View
+                  </Button>
+                </div>
               </motion.div>
             )}
           </div>
         </div>
       </div>
+
+      <QuickAddLeadModal
+        open={quickAddOpen}
+        onClose={() => { setQuickAddOpen(false); setPin(null) }}
+        pin={pin}
+        reps={reps}
+        isAdmin={isAdmin}
+        currentUserId={currentUserId}
+        onCreate={handleLeadCreated}
+      />
+
+      {selectedLead && (
+        <LogVisitModal
+          open={loggingVisit}
+          onClose={() => setLoggingVisit(false)}
+          leadId={selectedLead.id}
+          leadName={selectedLead.business?.business_name || selectedLead.business_name || 'this lead'}
+          currentUserId={currentUserId}
+        />
+      )}
 
       {selectedLead && (
         <LeadDrawer
