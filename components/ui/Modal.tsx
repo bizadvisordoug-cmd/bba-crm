@@ -91,6 +91,16 @@ interface DrawerProps {
   width?: string
 }
 
+/**
+ * Side sheet. `width` is the requested width, never exceeded, but the panel is
+ * capped to the viewport less a small strip.
+ *
+ * A fixed px width (LeadDrawer asks for 580) overflowed a phone: the panel
+ * covered the backdrop completely, and since the backdrop is the only way to
+ * dismiss a drawer with no `title` — no header, so no X — the user was stuck.
+ * The strip keeps that tap target reachable. min() leaves the requested width
+ * untouched on any screen wide enough for it.
+ */
 export function Drawer({ open, onClose, title, children, side = 'right', width = '540px' }: DrawerProps) {
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
@@ -123,7 +133,7 @@ export function Drawer({ open, onClose, title, children, side = 'right', width =
             exit={{ x: side === 'right' ? '100%' : '-100%' }}
             transition={{ type: 'spring', damping: 30, stiffness: 300 }}
             className="absolute top-0 bottom-0 glass-strong shadow-2xl overflow-y-auto"
-            style={{ [side]: 0, width }}
+            style={{ [side]: 0, width: `min(${width}, calc(100vw - 2.5rem))` }}
           >
             {title && (
               <div className="flex items-center justify-between p-6 border-b border-white/[0.08] sticky top-0 bg-[#0d1117]/80 backdrop-blur-xl z-10">
@@ -136,7 +146,9 @@ export function Drawer({ open, onClose, title, children, side = 'right', width =
                 </button>
               </div>
             )}
-            <div className="p-6">{children}</div>
+            {/* .drawer-body, not p-4/sm:p-6 — see globals.css: the unlayered
+                `*` reset cancels every Tailwind padding utility in this app. */}
+            <div className="drawer-body">{children}</div>
           </motion.div>
         </div>
       )}

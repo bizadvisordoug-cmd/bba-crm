@@ -198,3 +198,18 @@ select option {
     height: 40px;
   }
 }
+
+/* Drawer body padding.
+   Written as a plain class rather than Tailwind's p-4 / sm:p-6, because the
+   `* { margin: 0; padding: 0 }` reset above is unlayered and `@import
+   "tailwindcss"` puts utilities in @layer utilities — unlayered CSS wins over
+   any layer, so every p-* and m-* utility in this app computes to 0. This rule
+   is unlayered too, so it applies. The large bottom padding on phones clears
+   the fixed mobile nav, which draws over the drawer. */
+.drawer-body {
+  padding: 1rem;
+  padding-bottom: 6rem;
+}
+@media (min-width: 640px) {
+  .drawer-body { padding: 1.5rem; }
+}
