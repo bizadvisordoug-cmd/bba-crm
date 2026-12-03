@@ -183,3 +183,16 @@ select option {
   transform: translateY(0);
   transition: opacity 0.3s ease, transform 0.3s ease;
 }
+
+/* Mapbox controls — the default 29px buttons are below a comfortable touch
+   target, and the map is used on phones in the field. Only applies on small
+   screens; the desktop map keeps Mapbox's own sizing. */
+@media (max-width: 640px) {
+  .mapboxgl-ctrl-group button {
+    width: 40px;
+    height: 40px;
+  }
+  .mapboxgl-ctrl-group button .mapboxgl-ctrl-icon {
+    background-size: 20px 20px;
+  }
+}

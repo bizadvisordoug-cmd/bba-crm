@@ -62,6 +62,7 @@ export function MapClient({ leads, reps, isAdmin, canDeleteLeads, currentUserId 
   const [selectedLead, setSelectedLead] = useState<any | null>(null)
   const [drawerOpen,   setDrawerOpen]   = useState(false)
   const [showFilters,  setShowFilters]  = useState(false)
+  const [geoError,     setGeoError]     = useState<string | null>(null)
 
   // The allowed POS list is per user, so it is fetched rather than imported
   useEffect(() => { getPOSSystems().then(setPosSystems) }, [])
@@ -91,6 +92,35 @@ export function MapClient({ leads, reps, isAdmin, canDeleteLeads, currentUserId 
     })
     map.current = m
     m.addControl(new mapboxgl.NavigationControl(), 'top-right')
+
+    // "Where am I" — the blue dot, its accuracy ring and the follow-as-you-move
+    // behaviour all come from Mapbox. trackUserLocation keeps the dot updating
+    // while a rep drives between accounts; showUserHeading adds the cone so the
+    // direction you are facing is obvious on a phone.
+    //
+    // The browser only exposes geolocation over HTTPS (localhost excepted), and
+    // Mapbox hides this button entirely where it is unavailable, so there is no
+    // dead control to explain.
+    const geolocate = new mapboxgl.GeolocateControl({
+      positionOptions: { enableHighAccuracy: true, timeout: 10_000 },
+      trackUserLocation: true,
+      showUserHeading: true,
+      showAccuracyCircle: true,
+    })
+    m.addControl(geolocate, 'top-right')
+
+    // Without this a denied or failed lookup just does nothing visible: the
+    // button returns to its resting state and the user is left tapping it.
+    geolocate.on('error', (err: GeolocationPositionError) => {
+      setGeoError(
+        err?.code === 1
+          ? 'Location is blocked for this site. Allow it in your browser settings, then tap the locate button again.'
+          : err?.code === 3
+            ? 'Timed out finding your location. Try again somewhere with a clearer view of the sky.'
+            : 'Could not determine your location.'
+      )
+    })
+    geolocate.on('geolocate', () => setGeoError(null))
 
     m.on('load', () => {
       // Source — seeded with the leads available at load time
@@ -304,6 +334,30 @@ export function MapClient({ leads, reps, isAdmin, canDeleteLeads, currentUserId 
                 and overrides the `absolute` class once Mapbox attaches, collapsing
                 the element to height 0 (blank map). Inline style beats the sheet. */}
             <div ref={mapContainer} className="absolute inset-0" style={{ position: 'absolute', inset: 0 }} />
+
+            {/* Geolocation failure notice — sits clear of the controls top-right */}
+            {geoError && (
+              <motion.div
+                initial={{ opacity: 0, y: -8 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="absolute top-4 left-4 right-16 sm:right-auto sm:max-w-[320px] rounded-xl p-3 z-10 flex items-start gap-2"
+                style={{
+                  background: 'rgba(10,13,24,0.92)',
+                  border: '1px solid rgba(239,68,68,0.35)',
+                  backdropFilter: 'blur(20px)',
+                }}
+              >
+                <MapPin size={14} className="text-red-400 flex-shrink-0 mt-0.5" />
+                <span className="text-xs leading-snug" style={{ color: 'var(--text-secondary)' }}>
+                  {geoError}
+                </span>
+                <button
+                  onClick={() => setGeoError(null)}
+                  className="ml-auto flex-shrink-0 w-5 h-5 flex items-center justify-center rounded-full hover:bg-white/10 transition-colors text-[var(--text-muted)] hover:text-white text-xs"
+                  aria-label="Dismiss"
+                >✕</button>
+              </motion.div>
+            )}
 
             {/* React popup overlay — styled to match the glass design system */}
             {selectedLead && (
