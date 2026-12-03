@@ -61,9 +61,12 @@ export async function GET(req: NextRequest) {
     )
 
     const tasksByPerson: Record<string, any[]> = {}
-    for (const task of relevantTasks) {
+    for (const task of relevantTasks as any[]) {
       if (!task.assigned_to) continue
-      if (!canSeePos(task.lead?.pos_system, restrictedByUser[task.assigned_to])) continue
+      // A to-one embed comes back as an object at runtime, but the generated
+      // types call it an array, so accept either shape.
+      const lead = Array.isArray(task.lead) ? task.lead[0] : task.lead
+      if (!canSeePos(lead?.pos_system, restrictedByUser[task.assigned_to])) continue
       if (!tasksByPerson[task.assigned_to]) {
         tasksByPerson[task.assigned_to] = []
       }

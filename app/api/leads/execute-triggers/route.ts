@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createServerSupabaseClient } from '@/lib/supabase-server'
 import { createSmtpTransport } from '@/lib/mailer'
-import { canSeePos } from '@/lib/lead-visibility'
+import { getRestrictedPosByUser, canSeePos } from '@/lib/lead-visibility'
 
 export async function POST(req: NextRequest) {
   try {
@@ -98,7 +98,7 @@ export async function POST(req: NextRequest) {
       if (trigger.recipient_type === 'assigned_rep' && lead.assigned_rep_id) {
         const { data: rep, error: repError } = await supabase
           .from('users')
-          .select('email, name, restricted_pos_systems')
+          .select('email, name')
           .eq('id', lead.assigned_rep_id)
           .single()
 
@@ -108,9 +108,13 @@ export async function POST(req: NextRequest) {
           continue
         }
 
+        // Read separately from the address, so a missing restricted_pos_systems
+        // column cannot fail the lookup and stop every trigger email.
+        const restrictedByUser = await getRestrictedPosByUser(supabase, [lead.assigned_rep_id])
+
         // The rep receiving this is not the user who moved the stage, so RLS on
         // the lead above says nothing about what the rep may see.
-        if (rep && !canSeePos(lead.pos_system, rep.restricted_pos_systems ?? [])) {
+        if (rep && !canSeePos(lead.pos_system, restrictedByUser[lead.assigned_rep_id])) {
           console.log(`[Triggers] Skipping rep ${rep.email}: restricted POS system`)
           executionLog.push({ trigger: trigger.id, skipped: 'recipient restricted from this POS system' })
           continue
