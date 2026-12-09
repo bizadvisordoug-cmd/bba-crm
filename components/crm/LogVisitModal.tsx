@@ -6,6 +6,7 @@ import { Modal } from '@/components/ui/Modal'
 import { Button } from '@/components/ui/Button'
 import { Textarea } from '@/components/ui/Input'
 import { createClient } from '@/lib/supabase'
+import { describeError } from '@/lib/supabase-errors'
 import { cn } from '@/lib/utils'
 import {
   VISIT_OUTCOMES,
@@ -116,7 +117,7 @@ export function LogVisitModal({
       onLogged?.()
       onClose()
     } catch (err: unknown) {
-      setSaveError(err instanceof Error ? err.message : 'Failed to log the visit')
+      setSaveError(describeError(err, 'Failed to log the visit'))
     } finally {
       setSaving(false)
     }

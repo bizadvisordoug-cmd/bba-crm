@@ -1,6 +1,19 @@
 import { createClient } from '@/lib/supabase'
 
-const FALLBACK_POS_SYSTEMS = ['Shift4 Dine', 'Stackably', 'Clover', 'Dejavoo', 'Spot On', 'Basic Terminal']
+/**
+ * The values leads.pos_system will actually accept.
+ *
+ * This is the CHECK constraint from migration 001, not the pos_systems table —
+ * the two can drift, because adding a row in Settings does not widen the
+ * constraint. Anything writing pos_system straight to the database (the CSV
+ * import) has to validate against this list, or the insert is rejected by
+ * Postgres after the UI has already called the value fine.
+ */
+export const POS_SYSTEMS_ACCEPTED = [
+  'Shift4 Dine', 'Stackably', 'Clover', 'Dejavoo', 'Spot On', 'Basic Terminal',
+] as const
+
+const FALLBACK_POS_SYSTEMS: string[] = [...POS_SYSTEMS_ACCEPTED]
 let cachedSystems: string[] | null = null
 let cachedForUser: string | null = null
 let cacheTime = 0

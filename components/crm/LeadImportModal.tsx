@@ -6,32 +6,13 @@ import { Modal } from '@/components/ui/Modal'
 import { Button } from '@/components/ui/Button'
 import { createClient } from '@/lib/supabase'
 import { geocodeAddress } from '@/lib/geocode'
+import { describeError } from '@/lib/supabase-errors'
+import { POS_SYSTEMS_ACCEPTED } from '@/lib/pos-systems'
+import { LEAD_SOURCES } from '@/lib/utils'
+import { normalizeRow, type ParsedRow, type ImportVocabulary } from '@/lib/lead-import'
 import type { Lead } from '@/types'
 import Papa from 'papaparse'
 import * as XLSX from 'xlsx'
-
-interface ParsedRow {
-  business_name?: string
-  owner_name?: string
-  address?: string
-  city?: string
-  state?: string
-  zip?: string
-  owner_phone?: string
-  business_phone?: string
-  email?: string
-  industry?: string
-  monthly_processing_volume?: string
-  current_processor?: string
-  current_rate?: string
-  pos_system?: string
-  lead_source?: string
-  referred_by?: string
-  referral_bonus_amount?: string
-  notes?: string
-  _index: number
-  _error?: string
-}
 
 interface LeadImportModalProps {
   open: boolean
@@ -40,34 +21,9 @@ interface LeadImportModalProps {
   onImport: (leads: Lead[]) => void
 }
 
-function normalizeRow(raw: Record<string, unknown>, index: number): ParsedRow {
-  const norm: Record<string, string> = {}
-  for (const key of Object.keys(raw)) {
-    norm[key.trim().toLowerCase()] = String(raw[key] ?? '').trim()
-  }
-  const row: ParsedRow = {
-    business_name: norm['business_name'] || undefined,
-    owner_name: norm['owner_name'] || undefined,
-    address: norm['address'] || undefined,
-    city: norm['city'] || undefined,
-    state: norm['state'] || undefined,
-    zip: norm['zip'] || undefined,
-    owner_phone: norm['owner_phone'] || undefined,
-    business_phone: norm['business_phone'] || undefined,
-    email: norm['email'] || undefined,
-    industry: norm['industry'] || undefined,
-    monthly_processing_volume: norm['monthly_processing_volume'] || undefined,
-    current_processor: norm['current_processor'] || undefined,
-    current_rate: norm['current_rate'] || undefined,
-    pos_system: norm['pos_system'] || undefined,
-    lead_source: norm['lead_source'] || undefined,
-    referred_by: norm['referred_by'] || undefined,
-    referral_bonus_amount: norm['referral_bonus_amount'] || undefined,
-    notes: norm['notes'] || undefined,
-    _index: index,
-  }
-  if (!row.business_name) row._error = 'Missing business name'
-  return row
+const VOCABULARY: ImportVocabulary = {
+  leadSources: LEAD_SOURCES,
+  posSystems: POS_SYSTEMS_ACCEPTED,
 }
 
 export function LeadImportModal({ open, onClose, currentUserId, onImport }: LeadImportModalProps) {
@@ -91,7 +47,7 @@ export function LeadImportModal({ open, onClose, currentUserId, onImport }: Lead
         header: true,
         skipEmptyLines: true,
         complete: (results) => {
-          const parsed = (results.data as Record<string, unknown>[]).map((row, i) => normalizeRow(row, i))
+          const parsed = (results.data as Record<string, unknown>[]).map((row, i) => normalizeRow(row, i, VOCABULARY))
           if (parsed.length === 0) {
             setParseError('The file appears to be empty.')
             return
@@ -113,7 +69,7 @@ export function LeadImportModal({ open, onClose, currentUserId, onImport }: Lead
             setParseError('The file appears to be empty.')
             return
           }
-          const parsed = json.map((row, i) => normalizeRow(row, i))
+          const parsed = json.map((row, i) => normalizeRow(row, i, VOCABULARY))
           setRows(parsed)
           setStep('preview')
         } catch (err) {
@@ -140,6 +96,11 @@ export function LeadImportModal({ open, onClose, currentUserId, onImport }: Lead
 
   const handleConfirmImport = async () => {
     setStep('importing')
+    // People and businesses are inserted before the leads that reference them,
+    // so a rejected leads insert used to leave them behind — and every retry
+    // left another copy. Tracked here so the catch can take them back out.
+    const createdPeopleIds: string[] = []
+    const createdBusinessIds: string[] = []
     try {
       // ── 1. Create one owner (person) per unique owner name in this batch ──
       // Leads carry flat owner_name/business_name text, but the rest of the app
@@ -165,7 +126,10 @@ export function LeadImportModal({ open, onClose, currentUserId, onImport }: Lead
           .insert([...ownerByKey.values()])
           .select('id, name')
         if (peopleErr) throw peopleErr
-        for (const p of people) ownerIdByKey.set(p.name.trim().toLowerCase(), p.id)
+        for (const p of people) {
+          ownerIdByKey.set(p.name.trim().toLowerCase(), p.id)
+          createdPeopleIds.push(p.id)
+        }
       }
 
       // ── 2. Create a business per row (each row is a distinct location) and
@@ -194,6 +158,7 @@ export function LeadImportModal({ open, onClose, currentUserId, onImport }: Lead
             .single()
           if (bizErr) throw bizErr
           business_id = biz.id
+          createdBusinessIds.push(biz.id)
         }
 
         payloads.push({
@@ -259,7 +224,28 @@ export function LeadImportModal({ open, onClose, currentUserId, onImport }: Lead
       }
     } catch (err) {
       console.error('[LeadImport]', err)
-      setParseError(err instanceof Error ? err.message : 'Import failed')
+
+      // Roll back the owner and business rows this attempt created. Without
+      // this an import that fails on the leads insert still half-lands, and the
+      // People page fills up with contacts that belong to no lead.
+      const cleanupFailed: string[] = []
+      if (createdBusinessIds.length > 0) {
+        const { error } = await supabase.from('businesses').delete().in('id', createdBusinessIds)
+        if (error) cleanupFailed.push(`${createdBusinessIds.length} business record(s)`)
+      }
+      if (createdPeopleIds.length > 0) {
+        const { error } = await supabase.from('people').delete().in('id', createdPeopleIds)
+        if (error) cleanupFailed.push(`${createdPeopleIds.length} contact record(s)`)
+      }
+
+      // The original failure is the thing worth reading, so a cleanup problem
+      // is appended rather than replacing it.
+      const message = describeError(err, 'Import failed.')
+      setParseError(
+        cleanupFailed.length > 0
+          ? `${message} Additionally, ${cleanupFailed.join(' and ')} created by this attempt could not be removed — an admin will need to delete them.`
+          : message
+      )
       setStep('preview')
     }
   }
@@ -301,6 +287,24 @@ export function LeadImportModal({ open, onClose, currentUserId, onImport }: Lead
               <AlertCircle size={12} /> {parseError}
             </p>
           )}
+
+          {/* Two columns are restricted to a fixed set of values by the
+              database. Naming them here is the difference between fixing a
+              typo now and finding out after the upload is rejected. */}
+          <div
+            className="mt-6 pt-5 border-t border-white/[0.06] text-left text-[11px] leading-relaxed"
+            style={{ color: 'var(--text-muted)' }}
+            onClick={e => e.stopPropagation()}
+          >
+            <p className="mb-1">
+              <span className="text-[var(--text-secondary)] font-medium">lead_source</span> must be one of:{' '}
+              {LEAD_SOURCES.join(', ')}
+            </p>
+            <p>
+              <span className="text-[var(--text-secondary)] font-medium">pos_system</span> must be one of:{' '}
+              {POS_SYSTEMS_ACCEPTED.join(', ')}
+            </p>
+          </div>
         </div>
       )}
 

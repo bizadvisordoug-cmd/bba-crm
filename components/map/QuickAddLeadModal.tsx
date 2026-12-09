@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/Button'
 import { Input, Select, Textarea } from '@/components/ui/Input'
 import { createClient } from '@/lib/supabase'
 import { reverseGeocode } from '@/lib/geocode'
+import { describeError } from '@/lib/supabase-errors'
 import { PIPELINE_STAGES, formatPhoneNumber, cn } from '@/lib/utils'
 import { VISIT_OUTCOMES, formatAccuracy, type VisitOutcome } from '@/lib/visits'
 import type { Lead } from '@/types'
@@ -203,7 +204,7 @@ export function QuickAddLeadModal({
       onCreate(lead as Lead)
       onClose()
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to create the lead')
+      setError(describeError(err, 'Failed to create the lead'))
     } finally {
       setSaving(false)
     }

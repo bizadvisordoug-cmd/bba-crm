@@ -9,6 +9,7 @@ import { createClient } from '@/lib/supabase'
 import { PIPELINE_STAGES, LEAD_SOURCES, formatPhoneNumber } from '@/lib/utils'
 import { getPOSSystems } from '@/lib/pos-systems'
 import { geocodeAddress } from '@/lib/geocode'
+import { describeError } from '@/lib/supabase-errors'
 import type { Lead, Person, Business } from '@/types'
 import { ChevronRight, ChevronLeft } from 'lucide-react'
 
@@ -265,7 +266,7 @@ export function LeadFormModal({ open, onClose, onCreate, reps, currentUserId, in
 
       onCreate(finalData)
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to create lead')
+      setError(describeError(err, 'Failed to create lead'))
     } finally {
       setLoading(false)
     }
