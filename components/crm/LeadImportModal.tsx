@@ -32,6 +32,7 @@ export function LeadImportModal({ open, onClose, currentUserId, onImport }: Lead
   const [rows, setRows] = useState<ParsedRow[]>([])
   const [step, setStep] = useState<'idle' | 'preview' | 'importing' | 'done'>('idle')
   const [importedCount, setImportedCount] = useState(0)
+  const [noteWarning, setNoteWarning] = useState('')
   const [parseError, setParseError] = useState<string | null>(null)
 
   const validRows = rows.filter(r => !r._error)
@@ -195,8 +196,45 @@ export function LeadImportModal({ open, onClose, currentUserId, onImport }: Lead
 
       if (error) throw error
 
+      // The leads are in. Stop tracking the owner and business rows: from here
+      // on a failure must NOT delete them, because real leads now reference
+      // them and the foreign keys are ON DELETE SET NULL — the cleanup would
+      // quietly strip those links rather than fail.
+      createdPeopleIds.length = 0
+      createdBusinessIds.length = 0
+
+      // ── Notes into the table the drawer actually reads ──────────────────
+      // leads.notes is written above but displayed nowhere; the Notes tab
+      // reads lead_notes. Same gap migration 037 had to backfill for the
+      // Add Lead form, which this import never got.
+      //
+      // The note is taken off the row that came back rather than from the
+      // payload by position, so it cannot be attached to the wrong lead if the
+      // insert ever returns rows in another order.
+      const noteRows = (inserted ?? [])
+        .filter(lead => typeof lead.notes === 'string' && lead.notes.trim())
+        .map(lead => ({
+          lead_id: lead.id,
+          user_id: currentUserId,
+          note_type: 'other',
+          content: (lead.notes as string).trim(),
+        }))
+
+      let noteWarning = ''
+      if (noteRows.length > 0) {
+        const { error: notesErr } = await supabase.from('lead_notes').insert(noteRows)
+        if (notesErr) {
+          // Not fatal — the leads imported fine, and throwing here would run a
+          // cleanup that no longer applies. But say so, because a note that
+          // silently vanishes is the bug this block exists to fix.
+          console.error('[LeadImport] notes insert failed:', notesErr)
+          noteWarning = `${noteRows.length} note${noteRows.length !== 1 ? 's' : ''} could not be saved: ${describeError(notesErr, 'unknown error')}`
+        }
+      }
+
       const count = inserted?.length ?? validRows.length
       setImportedCount(count)
+      setNoteWarning(noteWarning)
       setStep('done')
       onImport((inserted as Lead[]) || [])
 
@@ -255,6 +293,7 @@ export function LeadImportModal({ open, onClose, currentUserId, onImport }: Lead
     setStep('idle')
     setParseError(null)
     setImportedCount(0)
+    setNoteWarning('')
     onClose()
   }
 
@@ -413,6 +452,11 @@ export function LeadImportModal({ open, onClose, currentUserId, onImport }: Lead
           <p className="text-xs mt-1 mb-6" style={{ color: 'var(--text-muted)' }}>
             Addresses are being geocoded for the map view
           </p>
+          {noteWarning && (
+            <div className="mb-6 mx-auto max-w-md p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-300 flex items-start gap-2 text-left">
+              <AlertCircle size={12} className="flex-shrink-0 mt-0.5" /> {noteWarning}
+            </div>
+          )}
           <Button variant="primary" onClick={handleClose}>
             Done
           </Button>
