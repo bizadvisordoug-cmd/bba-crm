@@ -16,21 +16,66 @@
 -- ============================================================================
 
 -- ── 1. New columns on tasks ─────────────────────────────────────────────────
+-- priority and description already exist on the live database but appear in no
+-- migration — the schema here had drifted from what is actually deployed.
+-- priority in particular is lowercase ('medium'), so the columns are added only
+-- where missing and the existing values are brought into line below rather than
+-- assumed. ADD COLUMN IF NOT EXISTS silently skips a column that is already
+-- there, DEFAULT and all, which is exactly how a capitalised CHECK came to be
+-- applied to lowercase data.
 
 ALTER TABLE public.tasks
   ADD COLUMN IF NOT EXISTS status      text,
-  ADD COLUMN IF NOT EXISTS priority    text NOT NULL DEFAULT 'Medium',
+  ADD COLUMN IF NOT EXISTS priority    text,
   ADD COLUMN IF NOT EXISTS description text,
   ADD COLUMN IF NOT EXISTS created_by  uuid REFERENCES public.users(id) ON DELETE SET NULL;
 
--- Existing rows first, so the NOT NULL below cannot fail on them.
+-- Existing rows first, so the NOT NULLs below cannot fail on them.
 UPDATE public.tasks
    SET status = CASE WHEN completed THEN 'Done' ELSE 'Not started' END
  WHERE status IS NULL;
 
+-- Refuse to guess. Known spellings are normalised; anything else stops the
+-- migration naming the value, because quietly flattening an unrecognised
+-- priority to Medium would lose real information with no trace.
+DO $$
+DECLARE
+  strays text;
+BEGIN
+  SELECT string_agg(DISTINCT quote_literal(priority), ', ')
+    INTO strays
+    FROM public.tasks
+   WHERE priority IS NOT NULL
+     AND lower(btrim(priority)) NOT IN
+         ('low', 'medium', 'normal', 'med', 'high', 'urgent', 'critical');
+
+  IF strays IS NOT NULL THEN
+    RAISE EXCEPTION
+      'tasks.priority holds values this migration does not recognise: %. Map them by hand, then re-run.',
+      strays;
+  END IF;
+END $$;
+
+UPDATE public.tasks
+   SET priority = CASE lower(btrim(COALESCE(priority, '')))
+                    WHEN 'low'      THEN 'Low'
+                    WHEN 'high'     THEN 'High'
+                    WHEN 'urgent'   THEN 'Urgent'
+                    WHEN 'critical' THEN 'Urgent'
+                    ELSE 'Medium'   -- medium / normal / med / NULL
+                  END
+ WHERE priority IS NULL
+    OR priority NOT IN ('Low', 'Medium', 'High', 'Urgent');
+
 ALTER TABLE public.tasks
   ALTER COLUMN status SET DEFAULT 'Not started',
   ALTER COLUMN status SET NOT NULL;
+
+-- The live default was the lowercase 'medium', which every new row would have
+-- failed the CHECK on.
+ALTER TABLE public.tasks
+  ALTER COLUMN priority SET DEFAULT 'Medium',
+  ALTER COLUMN priority SET NOT NULL;
 
 ALTER TABLE public.tasks DROP CONSTRAINT IF EXISTS tasks_status_check;
 ALTER TABLE public.tasks
