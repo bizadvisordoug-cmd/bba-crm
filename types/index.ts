@@ -2,6 +2,7 @@
 // lib/visits.ts, which has to stay in step with the CHECK constraint in
 // migration 040; re-declaring the union here would give it a second home.
 import type { VisitOutcome } from '@/lib/visits'
+import type { TaskStatus, TaskPriority } from '@/lib/tasks'
 
 export type UserRole = 'owner' | 'vp_operations' | 'salesperson'
 
@@ -216,16 +217,34 @@ export interface LeadNote {
   updated_at?: string
 }
 
+export interface TaskChecklistItem {
+  id: string
+  task_id?: string
+  content: string
+  done: boolean
+  position: number
+}
+
 export interface Task {
   id: string
   lead_id?: string
   lead?: Lead
-  assigned_to: string
-  assigned_user?: User
+  /**
+   * Superseded by the task_assignees table in migration 041. The column is
+   * still there so the previous build keeps working, but nothing writes it —
+   * read `assignees` instead.
+   */
+  assigned_to?: string
+  assignees?: User[]
   title: string
+  description?: string | null
   type: 'Call' | 'Email' | 'Follow Up' | 'Meeting' | 'Other'
+  status: TaskStatus
+  priority: TaskPriority
   due_date: string
   completed: boolean
+  checklist?: TaskChecklistItem[]
+  created_by?: string | null
   created_at: string
 }
 

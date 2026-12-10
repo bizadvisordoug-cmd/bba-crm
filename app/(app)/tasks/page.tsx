@@ -3,6 +3,9 @@ export const dynamic = 'force-dynamic'
 import { createServerSupabaseClient } from '@/lib/supabase-server'
 import { TasksClient } from '@/components/tasks/TasksClient'
 
+const TASK_SELECT =
+  '*, lead:leads(id, business_name), assignees:task_assignees(user:users(id, name)), checklist:task_checklist_items(id, content, done, position)'
+
 export default async function TasksPage() {
   const supabase = await createServerSupabaseClient()
   const { data: { user } } = await supabase.auth.getUser()
@@ -15,13 +18,15 @@ export default async function TasksPage() {
 
   const isAdmin = profile?.role === 'owner' || profile?.role === 'vp_operations'
 
-  const taskQuery = supabase
+  // No assignee filter here on purpose. Migration 041's policy already limits a
+  // rep to tasks they are on or created, and an admin is meant to see all of
+  // them — the board's Mine / Everyone toggle narrows it from there. Filtering
+  // in the query as well would mean a task's other assignees were dropped from
+  // the embed, and the row would claim to be assigned to one person.
+  const { data: tasks } = await supabase
     .from('tasks')
-    .select('*, lead:leads(id, business_name), assigned_to_user:users(id, name)')
+    .select(TASK_SELECT)
     .order('due_date', { ascending: true })
-
-  if (!isAdmin) taskQuery.eq('assigned_to', user!.id)
-  const { data: tasks } = await taskQuery
 
   const { data: leads } = await supabase
     .from('leads')

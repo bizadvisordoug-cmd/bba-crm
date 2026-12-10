@@ -27,15 +27,26 @@ export default async function DashboardPage() {
   const endOfDay = new Date(today); endOfDay.setHours(23, 59, 59)
   const endOfWeek = new Date(today); endOfWeek.setDate(today.getDate() + 7)
 
-  const taskQuery = supabase
-    .from('tasks')
-    .select('*, lead:leads(business_name)')
-    .eq('completed', false)
-    .lte('due_date', endOfWeek.toISOString())
-    .order('due_date', { ascending: true })
-    .limit(20)
-    .eq('assigned_to', user!.id)
-  const { data: tasks } = await taskQuery
+  // Tasks the signed-in person is on. Asked in two steps because the dashboard
+  // wants only their own, while an admin's RLS view is every task — and an
+  // !inner join on the assignee would trim the embed to just them.
+  const { data: myAssignments } = await supabase
+    .from('task_assignees')
+    .select('task_id')
+    .eq('user_id', user!.id)
+
+  const myTaskIds = (myAssignments ?? []).map(a => a.task_id)
+
+  const { data: tasks } = myTaskIds.length > 0
+    ? await supabase
+        .from('tasks')
+        .select('*, lead:leads(business_name)')
+        .in('id', myTaskIds)
+        .eq('completed', false)
+        .lte('due_date', endOfWeek.toISOString())
+        .order('due_date', { ascending: true })
+        .limit(20)
+    : { data: [] }
 
   // Recent activity
   const activityQuery = supabase

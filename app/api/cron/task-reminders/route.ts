@@ -28,10 +28,9 @@ export async function GET(req: NextRequest) {
     // Find all incomplete tasks due today or overdue, grouped by assigned person
     const { data: tasks, error: tasksError } = await supabase
       .from('tasks')
-      .select('id, lead_id, assigned_to, title, type, due_date, lead:leads(business_name, pos_system)')
+      .select('id, lead_id, title, type, due_date, priority, lead:leads(business_name, pos_system), assignees:task_assignees(user_id)')
       .eq('completed', false)
       .lte('due_date', todayEnd)
-      .not('assigned_to', 'is', null)
 
     if (tasksError) {
       console.error('[Task Reminders] Tasks query error:', tasksError)
@@ -52,25 +51,33 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ message: 'No urgent tasks', emailsSent: 0 })
     }
 
-    // Group tasks by assigned_to. A task naming a lead the assignee may not see
-    // is skipped: the service role bypasses the RLS policy that would hide it.
-    // A standalone task carries no lead and is always included.
+    // Group by assignee. A task can now carry several people, and each of them
+    // gets their own reminder — the point of assigning work to a pair is that
+    // both of them know about it.
+    //
+    // A task naming a lead the assignee may not see is skipped for that person
+    // only: the service role bypasses the RLS policy that would hide it, and
+    // the restriction is per user, so one restricted assignee must not suppress
+    // the reminder for the others. A standalone task carries no lead and always
+    // goes out.
+    const assigneeIdsOf = (task: any): string[] =>
+      (task.assignees ?? []).map((a: any) => a.user_id).filter(Boolean)
+
     const restrictedByUser = await getRestrictedPosByUser(
       supabase,
-      relevantTasks.map((t: any) => t.assigned_to).filter(Boolean) as string[]
+      relevantTasks.flatMap((t: any) => assigneeIdsOf(t))
     )
 
     const tasksByPerson: Record<string, any[]> = {}
     for (const task of relevantTasks as any[]) {
-      if (!task.assigned_to) continue
       // A to-one embed comes back as an object at runtime, but the generated
       // types call it an array, so accept either shape.
       const lead = Array.isArray(task.lead) ? task.lead[0] : task.lead
-      if (!canSeePos(lead?.pos_system, restrictedByUser[task.assigned_to])) continue
-      if (!tasksByPerson[task.assigned_to]) {
-        tasksByPerson[task.assigned_to] = []
+      for (const userId of assigneeIdsOf(task)) {
+        if (!canSeePos(lead?.pos_system, restrictedByUser[userId])) continue
+        if (!tasksByPerson[userId]) tasksByPerson[userId] = []
+        tasksByPerson[userId].push(task)
       }
-      tasksByPerson[task.assigned_to].push(task)
     }
 
     // Get SMTP config from any admin account
