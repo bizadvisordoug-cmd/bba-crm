@@ -30,6 +30,31 @@ ALTER TABLE public.tasks
   ADD COLUMN IF NOT EXISTS description text,
   ADD COLUMN IF NOT EXISTS created_by  uuid REFERENCES public.users(id) ON DELETE SET NULL;
 
+-- Old CHECK constraints come off before the data is touched, not after. The
+-- live database already carries a tasks_priority_check that accepts only the
+-- lowercase spellings, so normalising 'medium' to 'Medium' is rejected by the
+-- constraint still in force while the UPDATE runs.
+--
+-- Found by name rather than assumed: the drifted constraint happens to share
+-- the name Postgres would generate, but a differently named one guarding the
+-- same column would be just as fatal and just as invisible from the repo.
+DO $$
+DECLARE
+  con record;
+BEGIN
+  FOR con IN
+    SELECT c.conname
+      FROM pg_constraint c
+     WHERE c.conrelid = 'public.tasks'::regclass
+       AND c.contype = 'c'
+       AND (pg_get_constraintdef(c.oid) ILIKE '%priority%'
+         OR pg_get_constraintdef(c.oid) ILIKE '%status%')
+  LOOP
+    EXECUTE format('ALTER TABLE public.tasks DROP CONSTRAINT %I', con.conname);
+    RAISE NOTICE 'Dropped pre-existing constraint % on public.tasks', con.conname;
+  END LOOP;
+END $$;
+
 -- Existing rows first, so the NOT NULLs below cannot fail on them.
 UPDATE public.tasks
    SET status = CASE WHEN completed THEN 'Done' ELSE 'Not started' END
@@ -77,12 +102,10 @@ ALTER TABLE public.tasks
   ALTER COLUMN priority SET DEFAULT 'Medium',
   ALTER COLUMN priority SET NOT NULL;
 
-ALTER TABLE public.tasks DROP CONSTRAINT IF EXISTS tasks_status_check;
 ALTER TABLE public.tasks
   ADD CONSTRAINT tasks_status_check
   CHECK (status IN ('Not started', 'Working on it', 'Stuck', 'Done'));
 
-ALTER TABLE public.tasks DROP CONSTRAINT IF EXISTS tasks_priority_check;
 ALTER TABLE public.tasks
   ADD CONSTRAINT tasks_priority_check
   CHECK (priority IN ('Low', 'Medium', 'High', 'Urgent'));
