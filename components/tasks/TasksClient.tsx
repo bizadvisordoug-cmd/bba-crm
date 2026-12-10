@@ -156,12 +156,16 @@ export function TasksClient({ tasks, leads, users, currentUserId, isAdmin }: Tas
 
   // ── Grouping ──────────────────────────────────────────────────────────────
   const groups = useMemo(() => {
-    const keyFor = (t: BoardTask): string => {
+    // Returns every group a task belongs in, not just one. Grouping by person
+    // is the case that needs it: a task on Doug and Hardip belongs under both
+    // of them, and showing it under only the first would hide the second
+    // assignee in the one view organised around who is doing the work.
+    const keysFor = (t: BoardTask): string[] => {
       switch (groupBy) {
-        case 'due':      return dueBucket(t.due_date, t.status)
-        case 'priority': return t.priority
-        case 'assignee': return t.assignees[0]?.name ?? 'Unassigned'
-        default:         return t.status
+        case 'due':      return [dueBucket(t.due_date, t.status)]
+        case 'priority': return [t.priority]
+        case 'assignee': return t.assignees.length ? t.assignees.map(a => a.name) : ['Unassigned']
+        default:         return [t.status]
       }
     }
 
@@ -173,9 +177,10 @@ export function TasksClient({ tasks, leads, users, currentUserId, isAdmin }: Tas
 
     const buckets = new Map<string, BoardTask[]>(order.map(k => [k, []]))
     for (const task of visible) {
-      const key = keyFor(task)
-      if (!buckets.has(key)) buckets.set(key, [])
-      buckets.get(key)!.push(task)
+      for (const key of keysFor(task)) {
+        if (!buckets.has(key)) buckets.set(key, [])
+        buckets.get(key)!.push(task)
+      }
     }
 
     for (const list of buckets.values()) {
