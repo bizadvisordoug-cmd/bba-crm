@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Check, Shield } from 'lucide-react'
+import { Check, KeyRound, Shield } from 'lucide-react'
 import { Modal } from '@/components/ui/Modal'
 import { Button } from '@/components/ui/Button'
 import { Input, Select } from '@/components/ui/Input'
@@ -36,6 +36,8 @@ export function TeamMemberModal({ user, open, onClose, onSave }: TeamMemberModal
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState('')
+  const [sendingReset, setSendingReset] = useState(false)
+  const [resetNotice, setResetNotice] = useState('')
 
   const roleIsLocked = user.role === 'owner' || user.role === 'vp_operations'
   const emailChanged = email.trim() !== user.email
@@ -70,6 +72,34 @@ export function TeamMemberModal({ user, open, onClose, onSave }: TeamMemberModal
       setError(err instanceof Error ? err.message : 'Save failed')
     } finally {
       setSaving(false)
+    }
+  }
+
+  // Sends against the saved email, not the one in the box: a link mailed to an
+  // address that has not been saved yet would go to an account that cannot use
+  // it. If the admin has edited the field, say so rather than guessing which
+  // address they meant.
+  const handleSendReset = async () => {
+    if (emailChanged) {
+      setError('Save the new email address first, then send the reset link.')
+      return
+    }
+    setSendingReset(true)
+    setError('')
+    setResetNotice('')
+    try {
+      const res = await fetch('/api/team/reset-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: user.id }),
+      })
+      const json = await res.json()
+      if (!res.ok) throw new Error(json.error || 'Could not send the reset link')
+      setResetNotice(`Reset link sent to ${json.sentTo}. It works for one hour, on any device.`)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not send the reset link')
+    } finally {
+      setSendingReset(false)
     }
   }
 
@@ -189,6 +219,41 @@ export function TeamMemberModal({ user, open, onClose, onSave }: TeamMemberModal
             </div>
           </div>
         )}
+
+        {/* Password reset */}
+        <div className="mt-2 pt-4 border-t border-white/[0.06]">
+          <div className="flex items-center gap-2 mb-3">
+            <KeyRound size={13} className="text-purple-400" />
+            <span className="text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+              Password
+            </span>
+          </div>
+          <div className="rounded-xl p-4 bg-white/[0.03] border border-white/[0.06]">
+            <div className="flex items-start gap-3">
+              <div className="flex-1">
+                <div className="text-sm font-medium text-white">Send a reset link</div>
+                <div className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>
+                  Emails {user.email} a link to set a new password. Good for one hour,
+                  one use, and it opens on any device.
+                </div>
+              </div>
+              <Button
+                variant="secondary"
+                size="sm"
+                loading={sendingReset}
+                onClick={handleSendReset}
+                icon={<KeyRound size={13} />}
+              >
+                Send
+              </Button>
+            </div>
+            {resetNotice && (
+              <div className="mt-3 p-2.5 rounded-lg bg-green-500/10 border border-green-500/20 text-xs text-green-400">
+                {resetNotice}
+              </div>
+            )}
+          </div>
+        </div>
 
         {/* Error */}
         {error && (

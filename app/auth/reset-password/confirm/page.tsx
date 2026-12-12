@@ -64,23 +64,54 @@ function ConfirmResetInner() {
   const [formError, setFormError] = useState('')
   const [saving, setSaving] = useState(false)
 
+  /**
+   * Turns whatever the email link carried into a usable session.
+   *
+   * Three shapes arrive here, in descending order of reliability:
+   *
+   *   ?verified=1   /auth/confirm already verified a token_hash on the server
+   *                 and set the cookies. Nothing left to do. Works on any
+   *                 device, which is the only thing an emailed link can assume.
+   *   ?token_hash=  verify it here instead. Also device-independent.
+   *   ?code=        the PKCE flow. Only works in the same browser that asked
+   *                 for the reset, because the code verifier lives in that
+   *                 browser's storage. Kept for links already in flight.
+   */
   const exchangeCode = useCallback(async () => {
+    const serverError = searchParams.get('error')
+    if (serverError) { setLinkError(serverError); setPageState('error'); return }
+
+    if (searchParams.get('verified') === '1') { setPageState('ready'); return }
+
+    const tokenHash = searchParams.get('token_hash')
     const code = searchParams.get('code')
-    if (!code) {
-      setLinkError('No reset code found in this link. Request a new one.')
+
+    if (!tokenHash && !code) {
+      setLinkError('This link is missing its reset token. Please request a new one.')
       setPageState('error')
       return
     }
+
     try {
       const supabase = createClient()
-      const { error } = await supabase.auth.exchangeCodeForSession(code)
+      const { error } = tokenHash
+        ? await supabase.auth.verifyOtp({
+            type: (searchParams.get('type') as 'recovery') || 'recovery',
+            token_hash: tokenHash,
+          })
+        : await supabase.auth.exchangeCodeForSession(code!)
       if (error) throw error
       setPageState('ready')
     } catch (err: unknown) {
+      const raw = err instanceof Error ? err.message : ''
+      // Supabase's own wording here is addressed to developers and tells the
+      // reader nothing they can act on. Say what actually went wrong instead.
       setLinkError(
-        err instanceof Error && err.message
-          ? err.message
-          : 'This reset link is invalid or has expired. Please request a new one.'
+        /code verifier/i.test(raw)
+          ? 'This link has to be opened in the same browser you requested it from. Your email app may have opened it in its own built-in browser — copy the link into Chrome or Safari, or ask an admin to send you a new one.'
+          : /expired|invalid/i.test(raw)
+            ? 'This link has expired or has already been used. Reset links are good for one hour and one use.'
+            : raw || 'This reset link is invalid or has expired. Please request a new one.'
       )
       setPageState('error')
     }
