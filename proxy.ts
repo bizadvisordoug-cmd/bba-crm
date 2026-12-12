@@ -28,8 +28,20 @@ export async function proxy(request: NextRequest) {
 
   const { pathname } = request.nextUrl
 
-  // Public routes
-  if (pathname.startsWith('/auth') || pathname.startsWith('/book') || pathname.startsWith('/api/book') || pathname.startsWith('/api/cron')) {
+  // Public routes.
+  //
+  // /api/auth is public by necessity: the one route under it exists to send a
+  // password reset, and anyone who needs that is by definition signed out. Note
+  // that '/auth' does NOT cover '/api/auth' — it has to be listed separately,
+  // and forgetting to turns the reset form into a silent redirect to the login
+  // page the user was already stuck on.
+  if (
+    pathname.startsWith('/auth') ||
+    pathname.startsWith('/api/auth') ||
+    pathname.startsWith('/book') ||
+    pathname.startsWith('/api/book') ||
+    pathname.startsWith('/api/cron')
+  ) {
     if (user && pathname === '/auth/login') {
       return NextResponse.redirect(new URL('/', request.url))
     }

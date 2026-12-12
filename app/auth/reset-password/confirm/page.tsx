@@ -17,6 +17,22 @@ function validate(password: string, confirm: string): string {
   return ''
 }
 
+/**
+ * Supabase's own wording for these is addressed to developers and tells the
+ * person reading it nothing they can act on. Say what actually went wrong, and
+ * what to do about it.
+ */
+function describeLinkFailure(err: unknown): string {
+  const raw = err instanceof Error ? err.message : ''
+  if (/code verifier/i.test(raw)) {
+    return 'This link has to be opened in the same browser you requested it from. Your email app may have opened it in its own built-in browser — copy the link into Chrome or Safari, or ask an admin to send you a new one.'
+  }
+  if (/expired|invalid/i.test(raw)) {
+    return 'This link has expired or has already been used. Reset links are good for one hour and one use — and requesting a second one cancels the first, so make sure you are opening the newest email.'
+  }
+  return raw || 'This reset link is invalid or has expired. Please request a new one.'
+}
+
 // Shell used both as the Suspense fallback and the loading state inside the inner component
 function PageShell({ children }: { children: React.ReactNode }) {
   return (
@@ -63,61 +79,58 @@ function ConfirmResetInner() {
   const [showConfirm, setShowConfirm] = useState(false)
   const [formError, setFormError] = useState('')
   const [saving, setSaving] = useState(false)
+  const [pendingToken, setPendingToken] = useState<string | null>(null)
 
   /**
-   * Turns whatever the email link carried into a usable session.
+   * Works out what the email link carried, without spending any of it.
    *
    * Three shapes arrive here, in descending order of reliability:
    *
-   *   ?verified=1   /auth/confirm already verified a token_hash on the server
-   *                 and set the cookies. Nothing left to do. Works on any
-   *                 device, which is the only thing an emailed link can assume.
-   *   ?token_hash=  verify it here instead. Also device-independent.
+   *   ?token_hash=  the normal case. Device-independent, and deliberately NOT
+   *                 redeemed yet — see below.
+   *   ?verified=1   an older link whose token was already redeemed server-side.
+   *                 The session cookies are set; go straight to the form.
    *   ?code=        the PKCE flow. Only works in the same browser that asked
    *                 for the reset, because the code verifier lives in that
    *                 browser's storage. Kept for links already in flight.
+   *
+   * A token_hash is held back until the password is submitted. Redeeming it on
+   * page load means anything that merely opens the URL destroys it: mail
+   * clients prefetch links to build previews, security products fetch them to
+   * scan, and a phone's in-app browser can load one and then hand it to the
+   * real browser, which loads it a second time. The recipient then sees
+   * "already used" about a link only they ever touched. Spending it on submit
+   * ties the one use to the one action that needs it.
    */
-  const exchangeCode = useCallback(async () => {
+  const prepare = useCallback(async () => {
     const serverError = searchParams.get('error')
     if (serverError) { setLinkError(serverError); setPageState('error'); return }
 
+    const tokenHash = searchParams.get('token_hash')
+    if (tokenHash) { setPendingToken(tokenHash); setPageState('ready'); return }
+
     if (searchParams.get('verified') === '1') { setPageState('ready'); return }
 
-    const tokenHash = searchParams.get('token_hash')
     const code = searchParams.get('code')
-
-    if (!tokenHash && !code) {
+    if (!code) {
       setLinkError('This link is missing its reset token. Please request a new one.')
       setPageState('error')
       return
     }
 
+    // PKCE has to be exchanged on load — there is nothing to defer it to.
     try {
       const supabase = createClient()
-      const { error } = tokenHash
-        ? await supabase.auth.verifyOtp({
-            type: (searchParams.get('type') as 'recovery') || 'recovery',
-            token_hash: tokenHash,
-          })
-        : await supabase.auth.exchangeCodeForSession(code!)
+      const { error } = await supabase.auth.exchangeCodeForSession(code)
       if (error) throw error
       setPageState('ready')
     } catch (err: unknown) {
-      const raw = err instanceof Error ? err.message : ''
-      // Supabase's own wording here is addressed to developers and tells the
-      // reader nothing they can act on. Say what actually went wrong instead.
-      setLinkError(
-        /code verifier/i.test(raw)
-          ? 'This link has to be opened in the same browser you requested it from. Your email app may have opened it in its own built-in browser — copy the link into Chrome or Safari, or ask an admin to send you a new one.'
-          : /expired|invalid/i.test(raw)
-            ? 'This link has expired or has already been used. Reset links are good for one hour and one use.'
-            : raw || 'This reset link is invalid or has expired. Please request a new one.'
-      )
+      setLinkError(describeLinkFailure(err))
       setPageState('error')
     }
   }, [searchParams])
 
-  useEffect(() => { exchangeCode() }, [exchangeCode])
+  useEffect(() => { prepare() }, [prepare])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -127,6 +140,21 @@ function ConfirmResetInner() {
     setSaving(true)
     try {
       const supabase = createClient()
+
+      // The one use of the link is spent here, on a deliberate action.
+      if (pendingToken) {
+        const { error: verifyError } = await supabase.auth.verifyOtp({
+          type: (searchParams.get('type') as 'recovery') || 'recovery',
+          token_hash: pendingToken,
+        })
+        if (verifyError) {
+          setLinkError(describeLinkFailure(verifyError))
+          setPageState('error')
+          return
+        }
+        setPendingToken(null)
+      }
+
       const { error } = await supabase.auth.updateUser({ password })
       if (error) throw error
       setPageState('success')

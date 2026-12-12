@@ -6,7 +6,6 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { motion } from 'framer-motion'
 import { Zap, Mail, AlertCircle, CheckCircle, ArrowLeft } from 'lucide-react'
-import { createClient } from '@/lib/supabase'
 import { AmbientBackground } from '@/components/ui/AmbientBackground'
 import { Button } from '@/components/ui/Button'
 
@@ -21,10 +20,15 @@ export default function ResetPasswordPage() {
     setError('')
     setLoading(true)
     try {
-      const supabase = createClient()
-      const redirectTo = `${window.location.origin}/auth/reset-password/confirm`
-      const { error: authError } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo })
-      if (authError) throw authError
+      // Sent through our own route rather than resetPasswordForEmail, so the
+      // link is built from this host instead of Supabase's Site URL setting —
+      // which defaults to localhost and silently poisons every emailed link.
+      const res = await fetch('/api/auth/reset-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: email.trim() }),
+      })
+      if (!res.ok) throw new Error('Failed to send reset email. Please try again.')
       setSent(true)
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to send reset email. Please try again.')
