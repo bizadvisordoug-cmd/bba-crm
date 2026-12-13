@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { motion } from 'framer-motion'
 import { Zap, Lock, Eye, EyeOff, AlertCircle, CheckCircle, Loader2, ArrowLeft } from 'lucide-react'
+import type { EmailOtpType } from '@supabase/supabase-js'
 import { createClient } from '@/lib/supabase'
 import { AmbientBackground } from '@/components/ui/AmbientBackground'
 import { Button } from '@/components/ui/Button'
@@ -22,15 +23,19 @@ function validate(password: string, confirm: string): string {
  * person reading it nothing they can act on. Say what actually went wrong, and
  * what to do about it.
  */
-function describeLinkFailure(err: unknown): string {
+function describeLinkFailure(err: unknown, isInvite = false): string {
   const raw = err instanceof Error ? err.message : ''
   if (/code verifier/i.test(raw)) {
     return 'This link has to be opened in the same browser you requested it from. Your email app may have opened it in its own built-in browser — copy the link into Chrome or Safari, or ask an admin to send you a new one.'
   }
   if (/expired|invalid/i.test(raw)) {
-    return 'This link has expired or has already been used. Reset links are good for one hour and one use — and requesting a second one cancels the first, so make sure you are opening the newest email.'
+    // An invitee cannot request a replacement themselves — they have no account
+    // to reset yet — so point them at the person who invited them instead.
+    return isInvite
+      ? 'This invite has expired or has already been used. Invite links are good for 24 hours and one use. Ask whoever set up your account to send a new one.'
+      : 'This link has expired or has already been used. Reset links are good for one hour and one use — and requesting a second one cancels the first, so make sure you are opening the newest email.'
   }
-  return raw || 'This reset link is invalid or has expired. Please request a new one.'
+  return raw || 'This link is invalid or has expired. Please request a new one.'
 }
 
 // Shell used both as the Suspense fallback and the loading state inside the inner component
@@ -81,6 +86,11 @@ function ConfirmResetInner() {
   const [saving, setSaving] = useState(false)
   const [pendingToken, setPendingToken] = useState<string | null>(null)
 
+  // This page finishes both a password reset and a brand-new invite. The words
+  // are the only difference — somebody who has never signed in is not
+  // "resetting" anything, and being told they are is quietly confusing.
+  const isInvite = searchParams.get('type') === 'invite'
+
   /**
    * Works out what the email link carried, without spending any of it.
    *
@@ -125,10 +135,10 @@ function ConfirmResetInner() {
       if (error) throw error
       setPageState('ready')
     } catch (err: unknown) {
-      setLinkError(describeLinkFailure(err))
+      setLinkError(describeLinkFailure(err, isInvite))
       setPageState('error')
     }
-  }, [searchParams])
+  }, [searchParams, isInvite])
 
   useEffect(() => { prepare() }, [prepare])
 
@@ -144,11 +154,13 @@ function ConfirmResetInner() {
       // The one use of the link is spent here, on a deliberate action.
       if (pendingToken) {
         const { error: verifyError } = await supabase.auth.verifyOtp({
-          type: (searchParams.get('type') as 'recovery') || 'recovery',
+          // 'invite' for a new team member, 'recovery' for a password reset.
+          // Both redeem to a session that can set a password.
+          type: (searchParams.get('type') as EmailOtpType) || 'recovery',
           token_hash: pendingToken,
         })
         if (verifyError) {
-          setLinkError(describeLinkFailure(verifyError))
+          setLinkError(describeLinkFailure(verifyError, isInvite))
           setPageState('error')
           return
         }
@@ -188,12 +200,16 @@ function ConfirmResetInner() {
               <Zap size={26} className="text-white" />
             </motion.div>
             <h1 className="text-xl font-bold text-white">
-              {pageState === 'success' ? 'Password updated' : 'Set new password'}
+              {pageState === 'success'
+                ? (isInvite ? 'You’re all set' : 'Password updated')
+                : (isInvite ? 'Welcome aboard' : 'Set new password')}
             </h1>
             <p className="text-sm mt-1 text-center" style={{ color: 'var(--text-secondary)' }}>
               {pageState === 'success'
                 ? 'Redirecting you to sign in…'
-                : 'Choose a strong password for your account'}
+                : isInvite
+                  ? 'Choose a password to finish setting up your account'
+                  : 'Choose a strong password for your account'}
             </p>
           </div>
 
@@ -215,15 +231,19 @@ function ConfirmResetInner() {
               <div className="flex flex-col items-center gap-3 p-5 rounded-xl bg-red-500/10 border border-red-500/20 text-center">
                 <AlertCircle size={28} className="text-red-400" />
                 <div>
-                  <p className="font-semibold text-white text-sm">Link invalid or expired</p>
+                  <p className="font-semibold text-white text-sm">
+                    {isInvite ? 'Invite link invalid or expired' : 'Link invalid or expired'}
+                  </p>
                   <p className="text-xs mt-1" style={{ color: 'var(--text-secondary)' }}>{linkError}</p>
                 </div>
               </div>
-              <Link href="/auth/reset-password">
-                <Button variant="primary" size="lg" className="w-full">
-                  Request a new link
-                </Button>
-              </Link>
+              {isInvite ? null : (
+                <Link href="/auth/reset-password">
+                  <Button variant="primary" size="lg" className="w-full">
+                    Request a new link
+                  </Button>
+                </Link>
+              )}
               <Link href="/auth/login">
                 <Button variant="ghost" size="lg" className="w-full" icon={<ArrowLeft size={15} />}>
                   Back to sign in
@@ -244,7 +264,9 @@ function ConfirmResetInner() {
                 <div>
                   <p className="font-semibold text-white text-sm">All set!</p>
                   <p className="text-xs mt-1" style={{ color: 'var(--text-secondary)' }}>
-                    Your password has been updated. Sending you to sign in…
+                    {isInvite
+                      ? 'Your account is ready. Sending you to sign in…'
+                      : 'Your password has been updated. Sending you to sign in…'}
                   </p>
                 </div>
               </div>
@@ -332,7 +354,7 @@ function ConfirmResetInner() {
                 loading={saving}
                 className="w-full mt-2"
               >
-                Update password
+                {isInvite ? 'Create password' : 'Update password'}
               </Button>
             </form>
           )}
