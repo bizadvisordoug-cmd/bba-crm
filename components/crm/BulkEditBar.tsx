@@ -139,7 +139,10 @@ export function BulkEditBar({
       initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: 16 }}
-      className="sticky bottom-4 z-30 mt-4"
+      /* bottom-20 below lg clears MobileNav, which is fixed to the bottom at
+         z-40. At bottom-4 the bar sits underneath it and the Apply button
+         cannot be tapped at all on a phone. */
+      className="sticky bottom-20 lg:bottom-4 z-40 mt-4"
     >
       <div className="glass-strong rounded-2xl p-3 shadow-2xl border border-purple-500/20">
         <div className="flex flex-wrap items-center gap-2">
