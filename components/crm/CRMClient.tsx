@@ -3,7 +3,7 @@
 import { useState, useMemo, useEffect } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Plus, Search, Filter, Trash2, Download, Upload } from 'lucide-react'
+import { Plus, Search, Filter, Trash2, Download, Upload, X } from 'lucide-react'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/Button'
 import { GlassCard } from '@/components/ui/GlassCard'
@@ -12,6 +12,7 @@ import { Avatar } from '@/components/ui/Avatar'
 import { LeadDrawer } from '@/components/crm/LeadDrawer'
 import { LeadFormModal } from '@/components/crm/LeadFormModal'
 import { LeadImportModal } from '@/components/crm/LeadImportModal'
+import { BulkEditBar } from '@/components/crm/BulkEditBar'
 import { formatDate, formatCurrency, isOverdue, PIPELINE_STAGES } from '@/lib/utils'
 import { getPOSSystems } from '@/lib/pos-systems'
 import type { Lead, PipelineStage, LeadStatus } from '@/types'
@@ -55,6 +56,8 @@ export function CRMClient({ leads: initialLeads, currentUserId, isAdmin, canDele
   const [deleteInProgress, setDeleteInProgress] = useState(false)
   const [exporting, setExporting] = useState(false)
   const [showExportMenu, setShowExportMenu] = useState(false)
+  const [selectedIds, setSelectedIds] = useState<string[]>([])
+  const [bulkNotice, setBulkNotice] = useState('')
 
   const filtered = useMemo(() => {
     return leads.filter(l => {
@@ -72,6 +75,52 @@ export function CRMClient({ leads: initialLeads, currentUserId, isAdmin, canDele
       return true
     })
   }, [leads, search, filterRep, filterStage, filterStatus, filterPOS])
+
+  // Selection is pruned to what is on screen whenever the filters change, so
+  // "12 selected" always means twelve rows you can actually see. Carrying a
+  // hidden selection across a filter change is how a bulk edit lands on rows
+  // nobody looked at.
+  useEffect(() => {
+    const visible = new Set(filtered.map(l => l.id))
+    setSelectedIds(prev => {
+      const kept = prev.filter(id => visible.has(id))
+      return kept.length === prev.length ? prev : kept
+    })
+  }, [filtered])
+
+  const allVisibleSelected = filtered.length > 0 && selectedIds.length === filtered.length
+  const someVisibleSelected = selectedIds.length > 0 && !allVisibleSelected
+
+  const toggleAll = () => {
+    setSelectedIds(allVisibleSelected ? [] : filtered.map(l => l.id))
+  }
+
+  const toggleOne = (id: string) => {
+    setSelectedIds(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id])
+  }
+
+  const handleBulkApplied = (updated: Lead[], skipped: number) => {
+    const byId = new Map(updated.map(l => [l.id, l]))
+    setLeads(prev => prev.map(l => byId.get(l.id) || l))
+    setSelectedIds([])
+    setBulkNotice(
+      skipped > 0
+        ? `Updated ${updated.length}. ${skipped} skipped — not assigned to you.`
+        : `Updated ${updated.length} lead${updated.length === 1 ? '' : 's'}.`,
+    )
+  }
+
+  const handleBulkDeleted = (ids: string[], skipped: number) => {
+    const gone = new Set(ids)
+    setLeads(prev => prev.filter(l => !gone.has(l.id)))
+    if (selectedLead && gone.has(selectedLead.id)) setSelectedLead(null)
+    setSelectedIds([])
+    setBulkNotice(
+      skipped > 0
+        ? `Deleted ${ids.length}. ${skipped} skipped — not assigned to you.`
+        : `Deleted ${ids.length} lead${ids.length === 1 ? '' : 's'}.`,
+    )
+  }
 
   const handleLeadUpdate = (updated: Lead) => {
     setLeads(prev => prev.map(l => l.id === updated.id ? updated : l))
@@ -298,7 +347,18 @@ export function CRMClient({ leads: initialLeads, currentUserId, isAdmin, canDele
         <table className="w-full min-w-[1000px]">
           <thead>
             <tr className="text-left text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
-              <th className="pb-3 pr-4 pl-2">Owner</th>
+              <th className="pb-3 pl-2 pr-2 w-8">
+                <input
+                  type="checkbox"
+                  checked={allVisibleSelected}
+                  ref={el => { if (el) el.indeterminate = someVisibleSelected }}
+                  onChange={toggleAll}
+                  disabled={filtered.length === 0}
+                  className="accent-purple-500 cursor-pointer disabled:cursor-default"
+                  title={allVisibleSelected ? 'Clear selection' : 'Select all shown'}
+                />
+              </th>
+              <th className="pb-3 pr-4">Owner</th>
               <th className="pb-3 pr-4">Business</th>
               <th className="pb-3 pr-4">Stage</th>
               <th className="pb-3 pr-4">Status</th>
@@ -313,7 +373,7 @@ export function CRMClient({ leads: initialLeads, currentUserId, isAdmin, canDele
           <tbody className="divide-y divide-white/[0.04]">
             {filtered.length === 0 && (
               <tr>
-                <td colSpan={canDeleteLeads ? 10 : 9} className="py-16 text-center text-[var(--text-muted)] text-sm">
+                <td colSpan={canDeleteLeads ? 11 : 10} className="py-16 text-center text-[var(--text-muted)] text-sm">
                   No leads found.{' '}
                   <button className="text-purple-400 hover:underline" onClick={() => setShowAddModal(true)}>
                     Add your first lead →
@@ -330,9 +390,20 @@ export function CRMClient({ leads: initialLeads, currentUserId, isAdmin, canDele
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: i * 0.02 }}
                   onClick={() => setSelectedLead(lead)}
-                  className="cursor-pointer hover:bg-white/[0.03] transition-colors group"
+                  className={`cursor-pointer transition-colors group ${
+                    selectedIds.includes(lead.id) ? 'bg-purple-500/[0.08]' : 'hover:bg-white/[0.03]'
+                  }`}
                 >
-                  <td className="py-3 pr-4 pl-2">
+                  <td className="py-3 pl-2 pr-2" onClick={e => e.stopPropagation()}>
+                    <input
+                      type="checkbox"
+                      checked={selectedIds.includes(lead.id)}
+                      onChange={() => toggleOne(lead.id)}
+                      className="accent-purple-500 cursor-pointer"
+                      aria-label={`Select ${lead.business?.business_name || lead.business_name || 'lead'}`}
+                    />
+                  </td>
+                  <td className="py-3 pr-4">
                     <div className="flex items-center gap-2">
                       <Avatar name={lead.owner?.name || lead.owner_name || ''} size="sm" />
                       <span className="text-sm font-medium text-white">{lead.owner?.name || lead.owner_name || '—'}</span>
@@ -413,6 +484,37 @@ export function CRMClient({ leads: initialLeads, currentUserId, isAdmin, canDele
           </tbody>
         </table>
       </div>
+
+      {/* Bulk edit bar — only present when something is selected */}
+      <AnimatePresence>
+        {selectedIds.length > 0 && (
+          <BulkEditBar
+            selectedIds={selectedIds}
+            reps={reps}
+            posSystems={posSystems}
+            canDeleteLeads={canDeleteLeads}
+            onApplied={handleBulkApplied}
+            onDeleted={handleBulkDeleted}
+            onClear={() => setSelectedIds([])}
+          />
+        )}
+      </AnimatePresence>
+
+      {bulkNotice && (
+        <motion.div
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 glass-strong rounded-xl px-4 py-2.5 flex items-center gap-3 shadow-2xl"
+        >
+          <span className="text-sm text-white">{bulkNotice}</span>
+          <button
+            onClick={() => setBulkNotice('')}
+            className="text-[var(--text-muted)] hover:text-white transition-colors"
+          >
+            <X size={14} />
+          </button>
+        </motion.div>
+      )}
 
       {/* Lead drawer */}
       {selectedLead && (
