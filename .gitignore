@@ -42,3 +42,12 @@ next-env.d.ts
 
 .vercel
 .env*
+
+# Scratch files that landed in the repo root (a built bundle, a page, a
+# base64 blob and an image). Anchored with a leading slash so they match
+# ONLY the root: a bare "app.js" would also ignore any app.js anywhere in
+# the tree, which would silently hide real source later.
+/app.js
+/page.html
+/sf.b64
+/storefront.jpg
