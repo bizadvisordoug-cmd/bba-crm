@@ -2,12 +2,15 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { LayoutDashboard, Users, Columns3, MapPin, Mail, Calendar, Settings } from 'lucide-react'
+import { LayoutDashboard, Users, BookUser, CheckCircle2, Columns3, MapPin, Mail, Calendar, Settings } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 const navItems = [
   { href: '/', label: 'Home', icon: LayoutDashboard },
   { href: '/crm', label: 'CRM', icon: Users },
+  // Icons match the sidebar's for the same destinations.
+  { href: '/tasks', label: 'Tasks', icon: CheckCircle2 },
+  { href: '/people', label: 'People', icon: BookUser },
   { href: '/kanban', label: 'Board', icon: Columns3 },
   { href: '/map', label: 'Map', icon: MapPin },
   { href: '/campaigns', label: 'Email', icon: Mail },
@@ -37,6 +40,10 @@ export function MobileNav() {
             href={href}
             className={cn(
               'flex flex-col items-center gap-1 py-1 px-1.5 rounded-xl transition-all',
+              // Nine destinations fit from 360px up. Below that — an SE-sized
+              // screen — the gutters close up rather than letting the row
+              // overflow and push Settings off the right edge.
+              'max-[359px]:px-1',
               active ? 'text-purple-400' : 'text-[var(--text-muted)]'
             )}
           >
