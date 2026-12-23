@@ -16,6 +16,7 @@ import { Avatar } from '@/components/ui/Avatar'
 import { NotesSection } from '@/components/crm/NotesSection'
 import { LogVisitModal } from '@/components/crm/LogVisitModal'
 import { ReferralSection } from '@/components/crm/ReferralSection'
+import { BusinessContactsSection } from '@/components/crm/BusinessContactsSection'
 import { createClient } from '@/lib/supabase'
 import { formatDate, formatCurrency, formatPercent, isOverdue, PIPELINE_STAGES, LEAD_SOURCES } from '@/lib/utils'
 import { getPOSSystems } from '@/lib/pos-systems'
@@ -563,6 +564,14 @@ export function LeadDrawer({ lead, open, onClose, onUpdate, onDelete, reps, isAd
               </div>
             )}
           </section>
+
+          {/* Everyone worth speaking to at the business, not just whoever is
+              recorded as its owner. Sits directly under the business it
+              belongs to; the Contact section below is the lead's own details. */}
+          <BusinessContactsSection
+            businessId={lead.business_id}
+            businessName={lead.business?.business_name || lead.business_name}
+          />
 
           {/* Contact */}
           <section>
