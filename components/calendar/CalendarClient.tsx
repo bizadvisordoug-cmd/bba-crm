@@ -277,7 +277,7 @@ export function CalendarClient({
                   >
                     <div className={`text-xs font-medium mb-1 w-6 h-6 flex items-center justify-center rounded-full ${
                       isToday(day)
-                        ? 'bg-purple-600 text-white'
+                        ? 'bg-purple-600 text-on-accent'
                         : isCurrentMonth
                           ? 'text-white'
                           : 'text-[var(--text-muted)]'

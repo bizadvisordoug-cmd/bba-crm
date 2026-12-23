@@ -8,9 +8,9 @@ import { PIPELINE_STAGES } from '@/lib/utils'
 import type { Lead } from '@/types'
 
 const SELECT_STYLE: React.CSSProperties = {
-  background: '#1a1f2e',
-  color: '#e2e8f8',
-  border: '1px solid rgba(255,255,255,0.15)',
+  background: 'var(--bg-secondary)',
+  color: 'var(--text-primary)',
+  border: '1px solid var(--border-medium)',
   borderRadius: '8px',
   padding: '6px 10px',
   fontSize: '13px',
@@ -198,7 +198,7 @@ export function BulkEditBar({
                 <button
                   onClick={doDelete}
                   disabled={deleting}
-                  className="text-xs px-2.5 py-1 bg-red-600 hover:bg-red-500 disabled:opacity-50 text-white rounded-lg transition-colors"
+                  className="text-xs px-2.5 py-1 bg-red-600 hover:bg-red-500 disabled:opacity-50 text-on-accent rounded-lg transition-colors"
                 >
                   {deleting ? 'Deleting…' : 'Yes, delete'}
                 </button>

@@ -12,6 +12,7 @@ import { PageHeader } from '@/components/layout/PageHeader'
 import { GlassCard } from '@/components/ui/GlassCard'
 import { Button } from '@/components/ui/Button'
 import { Input, Select } from '@/components/ui/Input'
+import { ThemeToggle } from '@/components/ui/ThemeProvider'
 import { Avatar } from '@/components/ui/Avatar'
 import { Badge } from '@/components/ui/Badge'
 import { createClient } from '@/lib/supabase'
@@ -303,6 +304,19 @@ export function SettingsClient({ profile: initialProfile, allUsers, isAdmin }: S
             <GlassCard>
               <h2 className="font-semibold text-white mb-5">Profile</h2>
               <div className="space-y-4">
+                {/* Also in the sidebar, but the sidebar is desktop-only — a rep
+                    working from a phone would otherwise have no way to reach this. */}
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-[var(--border-subtle)]">
+                  <div>
+                    <div className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
+                      Appearance
+                    </div>
+                    <p className="text-[11px] mt-1" style={{ color: 'var(--text-muted)' }}>
+                      Dark or light. Saved to your account, so it follows you to any device you sign in on.
+                    </p>
+                  </div>
+                  <ThemeToggle />
+                </div>
                 <div>
                   <label className="block text-xs font-medium mb-3" style={{ color: 'var(--text-secondary)' }}>
                     Profile Picture
@@ -443,7 +457,7 @@ export function SettingsClient({ profile: initialProfile, allUsers, isAdmin }: S
                         onClick={() => set('incoming_mail_protocol', proto)}
                         className={`px-5 py-2 text-sm font-medium transition-all ${
                           (profile.incoming_mail_protocol || 'imap') === proto
-                            ? 'bg-purple-600 text-white'
+                            ? 'bg-purple-600 text-on-accent'
                             : 'text-[var(--text-secondary)] hover:text-white hover:bg-white/[0.04]'
                         }`}
                       >

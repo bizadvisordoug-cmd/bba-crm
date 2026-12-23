@@ -21,8 +21,8 @@ export function MobileNav() {
     <nav
       className="fixed bottom-0 left-0 right-0 z-40 lg:hidden flex items-center justify-around px-2 py-2 safe-bottom"
       style={{
-        background: 'rgba(8,11,18,0.95)',
-        borderTop: '1px solid rgba(255,255,255,0.08)',
+        background: 'var(--chrome-bg)',
+        borderTop: '1px solid var(--chrome-border)',
         backdropFilter: 'blur(20px)',
       }}
     >

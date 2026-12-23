@@ -361,7 +361,7 @@ export function MapClient({ leads, reps, isAdmin, canDeleteLeads, currentUserId 
                     <select
                       value={filterRep}
                       onChange={e => setFilterRep(e.target.value)}
-                      style={{ background: '#1a1f2e', color: '#e2e8f8', border: '1px solid rgba(255,255,255,0.15)', borderRadius: '8px', padding: '8px 12px', width: '100%', cursor: 'pointer', appearance: 'auto' }}
+                      style={{ background: 'var(--bg-secondary)', color: 'var(--text-primary)', border: '1px solid var(--border-medium)', borderRadius: '8px', padding: '8px 12px', width: '100%', cursor: 'pointer', appearance: 'auto' }}
                     >
                       <option value="">All</option>
                       {reps.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
@@ -373,7 +373,7 @@ export function MapClient({ leads, reps, isAdmin, canDeleteLeads, currentUserId 
                   <select
                     value={filterStatus}
                     onChange={e => setFilterStatus(e.target.value)}
-                    style={{ background: '#1a1f2e', color: '#e2e8f8', border: '1px solid rgba(255,255,255,0.15)', borderRadius: '8px', padding: '8px 12px', width: '100%', cursor: 'pointer', appearance: 'auto' }}
+                    style={{ background: 'var(--bg-secondary)', color: 'var(--text-primary)', border: '1px solid var(--border-medium)', borderRadius: '8px', padding: '8px 12px', width: '100%', cursor: 'pointer', appearance: 'auto' }}
                   >
                     <option value="">All</option>
                     <option value="Prospect">Prospect</option>
@@ -386,7 +386,7 @@ export function MapClient({ leads, reps, isAdmin, canDeleteLeads, currentUserId 
                   <select
                     value={filterPOS}
                     onChange={e => setFilterPOS(e.target.value)}
-                    style={{ background: '#1a1f2e', color: '#e2e8f8', border: '1px solid rgba(255,255,255,0.15)', borderRadius: '8px', padding: '8px 12px', width: '100%', cursor: 'pointer', appearance: 'auto' }}
+                    style={{ background: 'var(--bg-secondary)', color: 'var(--text-primary)', border: '1px solid var(--border-medium)', borderRadius: '8px', padding: '8px 12px', width: '100%', cursor: 'pointer', appearance: 'auto' }}
                   >
                     <option value="">All</option>
                     {posSystems.map(s => <option key={s} value={s}>{s}</option>)}

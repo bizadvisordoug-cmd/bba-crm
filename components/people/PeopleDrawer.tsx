@@ -438,7 +438,7 @@ export function PeopleDrawer({ person, open, onClose, onUpdate, onDelete, onView
                     <button
                       onClick={() => handleSaveBiz(biz.id)}
                       disabled={savingBiz}
-                      className="text-xs px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white transition-colors"
+                      className="text-xs px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-on-accent transition-colors"
                     >
                       {savingBiz ? 'Saving…' : 'Save'}
                     </button>
@@ -461,7 +461,7 @@ export function PeopleDrawer({ person, open, onClose, onUpdate, onDelete, onView
                     <button
                       onClick={() => handleDeleteBiz(biz.id)}
                       disabled={deletingBiz}
-                      className="flex-1 py-1.5 text-xs rounded-lg bg-red-600 hover:bg-red-500 disabled:opacity-50 text-white transition-colors"
+                      className="flex-1 py-1.5 text-xs rounded-lg bg-red-600 hover:bg-red-500 disabled:opacity-50 text-on-accent transition-colors"
                     >
                       {deletingBiz ? 'Deleting…' : 'Yes, delete'}
                     </button>
@@ -575,7 +575,7 @@ export function PeopleDrawer({ person, open, onClose, onUpdate, onDelete, onView
                 <button
                   onClick={handleAddBiz}
                   disabled={addingBizSaving}
-                  className="text-xs px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white transition-colors"
+                  className="text-xs px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-on-accent transition-colors"
                 >
                   {addingBizSaving ? 'Adding…' : 'Add Business'}
                 </button>
@@ -686,7 +686,7 @@ export function PeopleDrawer({ person, open, onClose, onUpdate, onDelete, onView
                 <button
                   onClick={handleDeletePerson}
                   disabled={deletingPerson}
-                  className="flex-1 py-2 text-xs font-medium bg-red-600 hover:bg-red-500 disabled:opacity-50 text-white rounded-lg transition-colors"
+                  className="flex-1 py-2 text-xs font-medium bg-red-600 hover:bg-red-500 disabled:opacity-50 text-on-accent rounded-lg transition-colors"
                 >
                   {deletingPerson ? 'Deleting…' : 'Yes, delete permanently'}
                 </button>

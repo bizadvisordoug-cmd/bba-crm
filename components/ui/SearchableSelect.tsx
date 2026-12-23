@@ -106,9 +106,9 @@ export function SearchableSelect({
           disabled={disabled}
           className="w-full h-9 px-3 rounded-xl text-sm flex items-center justify-between"
           style={{
-            background: '#1a1f2e',
-            color: '#e2e8f8',
-            border: '1px solid rgba(255,255,255,0.15)',
+            background: 'var(--bg-secondary)',
+            color: 'var(--text-primary)',
+            border: '1px solid var(--border-medium)',
             cursor: disabled ? 'not-allowed' : 'pointer',
             opacity: disabled ? 0.5 : 1,
           }}
@@ -127,8 +127,8 @@ export function SearchableSelect({
           <div
             className="absolute top-full left-0 right-0 mt-1 rounded-xl border z-50 shadow-lg"
             style={{
-              background: '#1a1f2e',
-              border: '1px solid rgba(255,255,255,0.15)',
+              background: 'var(--bg-secondary)',
+              border: '1px solid var(--border-medium)',
             }}
           >
             <div className="p-2 border-b border-white/[0.06]">
@@ -144,8 +144,8 @@ export function SearchableSelect({
                 onKeyDown={handleKeyDown}
                 className="w-full h-8 px-2 rounded-lg text-sm"
                 style={{
-                  background: 'rgba(255,255,255,0.05)',
-                  color: '#e2e8f8',
+                  background: 'var(--surface-faint)',
+                  color: 'var(--text-primary)',
                   border: '1px solid rgba(255,255,255,0.1)',
                 }}
               />
@@ -165,7 +165,7 @@ export function SearchableSelect({
                     className="w-full text-left px-3 py-2 text-sm transition-colors"
                     style={{
                       background: idx === highlightedIndex ? 'rgba(124,58,237,0.2)' : 'transparent',
-                      color: '#e2e8f8',
+                      color: 'var(--text-primary)',
                     }}
                   >
                     {opt.label}

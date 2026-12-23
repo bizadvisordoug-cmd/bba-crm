@@ -61,9 +61,9 @@ export function Select({ label, error, options, placeholder, value, onChange, cl
         onChange={onChange}
         disabled={disabled}
         style={{
-          background: '#1a1f2e',
-          color: '#e2e8f8',
-          border: '1px solid rgba(255,255,255,0.15)',
+          background: 'var(--bg-secondary)',
+          color: 'var(--text-primary)',
+          border: '1px solid var(--border-medium)',
           borderRadius: '8px',
           padding: '8px 12px',
           width: '100%',

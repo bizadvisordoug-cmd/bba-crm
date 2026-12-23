@@ -228,7 +228,7 @@ export function CRMClient({ leads: initialLeads, currentUserId, isAdmin, canDele
                 Export
               </Button>
               {showExportMenu && (
-                <div className="absolute top-full mt-1 right-0 bg-[#1a1f2e] border border-white/[0.15] rounded-lg shadow-lg z-10">
+                <div className="absolute top-full mt-1 right-0 bg-[var(--bg-secondary)] border border-white/[0.15] rounded-lg shadow-lg z-10">
                   <button
                     onClick={() => exportLeads('csv')}
                     className="block w-full text-left px-4 py-2 text-sm hover:bg-white/[0.08] first:rounded-t-lg"
@@ -295,7 +295,7 @@ export function CRMClient({ leads: initialLeads, currentUserId, isAdmin, canDele
                   <select
                     value={filterRep}
                     onChange={e => setFilterRep(e.target.value)}
-                    style={{ background: '#1a1f2e', color: '#e2e8f8', border: '1px solid rgba(255,255,255,0.15)', borderRadius: '8px', padding: '8px 12px', width: '100%', cursor: 'pointer', appearance: 'auto' }}
+                    style={{ background: 'var(--bg-secondary)', color: 'var(--text-primary)', border: '1px solid var(--border-medium)', borderRadius: '8px', padding: '8px 12px', width: '100%', cursor: 'pointer', appearance: 'auto' }}
                   >
                     <option value="">All Reps</option>
                     {reps.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
@@ -304,7 +304,7 @@ export function CRMClient({ leads: initialLeads, currentUserId, isAdmin, canDele
                 <select
                   value={filterStage}
                   onChange={e => setFilterStage(e.target.value)}
-                  style={{ background: '#1a1f2e', color: '#e2e8f8', border: '1px solid rgba(255,255,255,0.15)', borderRadius: '8px', padding: '8px 12px', width: '100%', cursor: 'pointer', appearance: 'auto' }}
+                  style={{ background: 'var(--bg-secondary)', color: 'var(--text-primary)', border: '1px solid var(--border-medium)', borderRadius: '8px', padding: '8px 12px', width: '100%', cursor: 'pointer', appearance: 'auto' }}
                 >
                   <option value="">All Stages</option>
                   {PIPELINE_STAGES.map(s => <option key={s} value={s}>{s}</option>)}
@@ -312,7 +312,7 @@ export function CRMClient({ leads: initialLeads, currentUserId, isAdmin, canDele
                 <select
                   value={filterStatus}
                   onChange={e => setFilterStatus(e.target.value)}
-                  style={{ background: '#1a1f2e', color: '#e2e8f8', border: '1px solid rgba(255,255,255,0.15)', borderRadius: '8px', padding: '8px 12px', width: '100%', cursor: 'pointer', appearance: 'auto' }}
+                  style={{ background: 'var(--bg-secondary)', color: 'var(--text-primary)', border: '1px solid var(--border-medium)', borderRadius: '8px', padding: '8px 12px', width: '100%', cursor: 'pointer', appearance: 'auto' }}
                 >
                   <option value="">All Statuses</option>
                   <option value="Prospect">Prospect</option>
@@ -322,7 +322,7 @@ export function CRMClient({ leads: initialLeads, currentUserId, isAdmin, canDele
                 <select
                   value={filterPOS}
                   onChange={e => setFilterPOS(e.target.value)}
-                  style={{ background: '#1a1f2e', color: '#e2e8f8', border: '1px solid rgba(255,255,255,0.15)', borderRadius: '8px', padding: '8px 12px', width: '100%', cursor: 'pointer', appearance: 'auto' }}
+                  style={{ background: 'var(--bg-secondary)', color: 'var(--text-primary)', border: '1px solid var(--border-medium)', borderRadius: '8px', padding: '8px 12px', width: '100%', cursor: 'pointer', appearance: 'auto' }}
                 >
                   <option value="">All Suggested POS</option>
                   {posSystems.map(s => <option key={s} value={s}>{s}</option>)}
@@ -456,7 +456,7 @@ export function CRMClient({ leads: initialLeads, currentUserId, isAdmin, canDele
                           <button
                             onClick={() => deleteLeadFromTable(lead.id)}
                             disabled={deleteInProgress}
-                            className="text-xs px-2 py-0.5 bg-red-600 hover:bg-red-500 disabled:opacity-50 text-white rounded transition-colors"
+                            className="text-xs px-2 py-0.5 bg-red-600 hover:bg-red-500 disabled:opacity-50 text-on-accent rounded transition-colors"
                           >
                             Yes
                           </button>

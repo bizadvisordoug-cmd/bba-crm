@@ -102,7 +102,7 @@ export default function BookingPage({ params }: { params: Promise<{ rep: string 
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4" style={{ background: '#080b12' }}>
+    <div className="min-h-screen flex items-center justify-center p-4" style={{ background: 'var(--bg-primary)' }}>
       <AmbientBackground />
       <motion.div
         initial={{ opacity: 0, y: 20 }}
@@ -119,7 +119,7 @@ export default function BookingPage({ params }: { params: Promise<{ rep: string 
               className="w-14 h-14 rounded-2xl mx-auto mb-3 flex items-center justify-center"
               style={{ background: 'linear-gradient(135deg, #7c3aed, #4f46e5)' }}
             >
-              <Zap size={24} className="text-white" />
+              <Zap size={24} className="text-on-accent" />
             </div>
             <h1 className="text-xl font-bold text-white">Book a Meeting</h1>
             <p className="text-sm mt-1" style={{ color: 'var(--text-secondary)' }}>
@@ -192,7 +192,7 @@ export default function BookingPage({ params }: { params: Promise<{ rep: string 
                               isBooked
                                 ? 'glass opacity-40 cursor-not-allowed text-[var(--text-muted)]'
                                 : selectedTime === slot
-                                  ? 'bg-purple-600 text-white'
+                                  ? 'bg-purple-600 text-on-accent'
                                   : 'glass glass-hover text-[var(--text-secondary)] hover:text-white'
                             }`}
                           >

@@ -468,7 +468,7 @@ export function CommissionsClient({ records: initialRecords, processors, reps, b
                 <select
                   value={addRecordForm.rep_id}
                   onChange={e => setAddRecordForm({ rep_id: e.target.value })}
-                  style={{ background: '#1a1f2e', color: '#e2e8f8', border: '1px solid rgba(255,255,255,0.15)', borderRadius: '10px', padding: '8px 12px', width: '100%' }}
+                  style={{ background: 'var(--bg-secondary)', color: 'var(--text-primary)', border: '1px solid var(--border-medium)', borderRadius: '10px', padding: '8px 12px', width: '100%' }}
                 >
                   <option value="">Select rep…</option>
                   {reps.map(r => (
@@ -668,7 +668,7 @@ export function CommissionsClient({ records: initialRecords, processors, reps, b
                           : (proc?.commission_pct ?? 50)
                         setAddItemForm(f => ({ ...f, processor: procName, commission_rate: rate.toString() }))
                       }}
-                      style={{ background: '#1a1f2e', color: '#e2e8f8', border: '1px solid rgba(255,255,255,0.15)', borderRadius: '10px', padding: '8px 12px', width: '100%' }}
+                      style={{ background: 'var(--bg-secondary)', color: 'var(--text-primary)', border: '1px solid var(--border-medium)', borderRadius: '10px', padding: '8px 12px', width: '100%' }}
                     >
                       <option value="">Select processor…</option>
                       {processors.map(p => (
@@ -826,7 +826,7 @@ export function CommissionsClient({ records: initialRecords, processors, reps, b
                     <button
                       onClick={() => handleDeleteRecord(selectedRecord.id)}
                       disabled={deletingRecord}
-                      className="flex-1 py-2 text-xs font-medium bg-red-600 hover:bg-red-500 disabled:opacity-50 text-white rounded-lg transition-colors"
+                      className="flex-1 py-2 text-xs font-medium bg-red-600 hover:bg-red-500 disabled:opacity-50 text-on-accent rounded-lg transition-colors"
                     >
                       {deletingRecord ? 'Deleting…' : 'Yes, delete permanently'}
                     </button>

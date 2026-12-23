@@ -38,7 +38,7 @@ export default function ResetPasswordPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4" style={{ background: '#080b12' }}>
+    <div className="min-h-screen flex items-center justify-center p-4" style={{ background: 'var(--bg-primary)' }}>
       <AmbientBackground />
       <motion.div
         initial={{ opacity: 0, y: 20 }}
@@ -56,7 +56,7 @@ export default function ResetPasswordPage() {
               className="w-14 h-14 rounded-2xl flex items-center justify-center mb-4 shadow-lg"
               style={{ background: 'linear-gradient(135deg, #7c3aed, #4f46e5)' }}
             >
-              <Zap size={26} className="text-white" />
+              <Zap size={26} className="text-on-accent" />
             </motion.div>
             <h1 className="text-xl font-bold text-white">Reset your password</h1>
             <p className="text-sm mt-1 text-center" style={{ color: 'var(--text-secondary)' }}>

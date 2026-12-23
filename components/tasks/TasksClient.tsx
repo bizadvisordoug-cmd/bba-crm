@@ -99,7 +99,7 @@ function PillPicker({
         <div
           className="absolute z-30 mt-1 left-0 rounded-xl p-1 min-w-[140px]"
           style={{
-            background: 'rgba(13,17,23,0.97)',
+            background: 'var(--chrome-bg-solid)',
             border: '1px solid rgba(255,255,255,0.12)',
             backdropFilter: 'blur(20px)',
           }}
@@ -273,7 +273,7 @@ export function TasksClient({ tasks, leads, users, currentUserId, isAdmin }: Tas
             value={groupBy}
             onChange={e => setGroupBy(e.target.value as GroupBy)}
             className={controlClass}
-            style={{ background: '#1a1f2e', cursor: 'pointer', appearance: 'auto' }}
+            style={{ background: 'var(--bg-secondary)', cursor: 'pointer', appearance: 'auto' }}
             aria-label="Group tasks by"
           >
             <option value="status">Group by status</option>

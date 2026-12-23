@@ -150,7 +150,7 @@ export function TeamMemberModal({ user, open, onClose, onSave }: TeamMemberModal
             <label className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>Role</label>
             <div
               className="h-9 w-full rounded-xl px-3 text-sm flex items-center capitalize"
-              style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)', color: 'var(--text-muted)' }}
+              style={{ background: 'var(--surface-fainter)', border: '1px solid var(--chrome-border)', color: 'var(--text-muted)' }}
             >
               {role.replace('_', ' ')}
             </div>

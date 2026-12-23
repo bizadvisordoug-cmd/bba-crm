@@ -362,7 +362,7 @@ export function LeadDrawer({ lead, open, onClose, onUpdate, onDelete, reps, isAd
                   Export
                 </Button>
                 {showExportMenu && (
-                  <div className="absolute top-full mt-1 right-0 bg-[#1a1f2e] border border-white/[0.15] rounded-lg shadow-lg z-10">
+                  <div className="absolute top-full mt-1 right-0 bg-[var(--bg-secondary)] border border-white/[0.15] rounded-lg shadow-lg z-10">
                     <button
                       onClick={() => handleExport('csv')}
                       className="block w-full text-left px-4 py-2 text-sm hover:bg-white/[0.08] first:rounded-t-lg"
@@ -397,14 +397,14 @@ export function LeadDrawer({ lead, open, onClose, onUpdate, onDelete, reps, isAd
             <select
               value={form.pipeline_stage || ''}
               onChange={e => set('pipeline_stage', e.target.value as any)}
-              style={{ background: '#1a1f2e', color: '#e2e8f8', border: '1px solid rgba(255,255,255,0.15)', borderRadius: '8px', padding: '8px 12px', width: '100%', cursor: 'pointer', appearance: 'auto' }}
+              style={{ background: 'var(--bg-secondary)', color: 'var(--text-primary)', border: '1px solid var(--border-medium)', borderRadius: '8px', padding: '8px 12px', width: '100%', cursor: 'pointer', appearance: 'auto' }}
             >
               {PIPELINE_STAGES.map(s => <option key={s} value={s}>{s}</option>)}
             </select>
             <select
               value={form.status || ''}
               onChange={e => set('status', e.target.value as any)}
-              style={{ background: '#1a1f2e', color: '#e2e8f8', border: '1px solid rgba(255,255,255,0.15)', borderRadius: '8px', padding: '8px 12px', width: '100%', cursor: 'pointer', appearance: 'auto' }}
+              style={{ background: 'var(--bg-secondary)', color: 'var(--text-primary)', border: '1px solid var(--border-medium)', borderRadius: '8px', padding: '8px 12px', width: '100%', cursor: 'pointer', appearance: 'auto' }}
             >
               <option value="Prospect">Prospect</option>
               <option value="Active Client">Active Client</option>
@@ -646,7 +646,7 @@ export function LeadDrawer({ lead, open, onClose, onUpdate, onDelete, reps, isAd
                     onChange={e => setCommissionPct(e.target.value)}
                     placeholder="50.0"
                     className="w-full h-9 pr-7 pl-3 rounded-xl text-sm"
-                    style={{ background: '#1a1f2e', color: '#e2e8f8', border: '1px solid rgba(255,255,255,0.15)' }}
+                    style={{ background: 'var(--bg-secondary)', color: 'var(--text-primary)', border: '1px solid var(--border-medium)' }}
                   />
                   <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] text-sm">%</span>
                 </div>
@@ -805,7 +805,7 @@ export function LeadDrawer({ lead, open, onClose, onUpdate, onDelete, reps, isAd
                 <button
                   onClick={handleDelete}
                   disabled={deleting}
-                  className="flex-1 py-2 text-xs font-medium bg-red-600 hover:bg-red-500 disabled:opacity-50 text-white rounded-lg transition-colors"
+                  className="flex-1 py-2 text-xs font-medium bg-red-600 hover:bg-red-500 disabled:opacity-50 text-on-accent rounded-lg transition-colors"
                 >
                   {deleting ? 'Deleting…' : 'Yes, delete permanently'}
                 </button>
@@ -951,8 +951,8 @@ function DocumentsSection({ leadId }: { leadId: string }) {
               value={label}
               onChange={e => setLabel(e.target.value as DocLabel)}
               style={{
-                background: '#1a1f2e',
-                color: '#e2e8f8',
+                background: 'var(--bg-secondary)',
+                color: 'var(--text-primary)',
                 border: '1px solid rgba(255,255,255,0.12)',
                 borderRadius: '8px',
                 padding: '7px 12px',

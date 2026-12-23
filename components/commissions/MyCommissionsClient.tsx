@@ -74,7 +74,7 @@ export function MyCommissionsClient({ records }: MyCommissionsClientProps) {
       </div>
 
       {/* Filter tabs */}
-      <div className="flex gap-1 p-1 rounded-xl mb-5 w-fit" style={{ background: 'rgba(255,255,255,0.05)' }}>
+      <div className="flex gap-1 p-1 rounded-xl mb-5 w-fit" style={{ background: 'var(--surface-faint)' }}>
         {(['all', 'paid', 'pending'] as const).map(tab => (
           <button
             key={tab}

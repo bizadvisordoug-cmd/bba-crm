@@ -20,6 +20,7 @@ import {
   Handshake,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { ThemeToggle } from '@/components/ui/ThemeProvider'
 import { Avatar } from '@/components/ui/Avatar'
 import { createClient } from '@/lib/supabase'
 import { useRouter } from 'next/navigation'
@@ -62,8 +63,8 @@ export function Sidebar({ user }: SidebarProps) {
     <aside
       className="hidden lg:flex fixed left-0 top-0 bottom-0 w-60 z-40 flex-col"
       style={{
-        background: 'rgba(8, 11, 18, 0.95)',
-        borderRight: '1px solid rgba(255,255,255,0.06)',
+        background: 'var(--chrome-bg)',
+        borderRight: '1px solid var(--chrome-border)',
         backdropFilter: 'blur(20px)',
       }}
     >
@@ -74,7 +75,7 @@ export function Sidebar({ user }: SidebarProps) {
             className="w-9 h-9 rounded-xl flex items-center justify-center"
             style={{ background: 'linear-gradient(135deg, #7c3aed, #4f46e5)' }}
           >
-            <Zap size={18} className="text-white" />
+            <Zap size={18} className="text-on-accent" />
           </div>
           <div>
             <div className="font-bold text-sm text-white leading-tight">Breakthrough</div>
@@ -126,6 +127,10 @@ export function Sidebar({ user }: SidebarProps) {
                 {user.role.replace('_', ' ')}
               </div>
             </div>
+          </div>
+          <div className="flex items-center justify-between px-3 py-2 rounded-xl text-xs" style={{ color: 'var(--text-secondary)' }}>
+            <span>Appearance</span>
+            <ThemeToggle />
           </div>
           <button
             onClick={handleSignOut}

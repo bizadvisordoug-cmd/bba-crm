@@ -222,7 +222,7 @@ function BodyPreview({ body, onEditImage, highlightStart }: BodyPreviewProps) {
             }}
           />
           <span className="absolute inset-0 rounded bg-black/0 group-hover:bg-black/35 transition-colors flex items-center justify-center opacity-0 group-hover:opacity-100">
-            <span className="text-[10px] text-white font-medium px-2 py-1 rounded bg-black/60">Click to edit</span>
+            <span className="text-[10px] text-on-accent font-medium px-2 py-1 rounded bg-black/60">Click to edit</span>
           </span>
         </button>
       </div>

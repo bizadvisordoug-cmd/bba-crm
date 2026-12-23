@@ -21,10 +21,10 @@ export function Button({
   disabled,
   ...props
 }: ButtonProps) {
-  const base = 'inline-flex items-center justify-center gap-2 font-medium rounded-xl transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500 focus-visible:ring-offset-2 focus-visible:ring-offset-[#080b12] disabled:opacity-50 disabled:cursor-not-allowed active:scale-95'
+  const base = 'inline-flex items-center justify-center gap-2 font-medium rounded-xl transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500 focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-primary)] disabled:opacity-50 disabled:cursor-not-allowed active:scale-95'
 
   const variants = {
-    primary: 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-lg shadow-purple-900/30 hover:shadow-purple-900/50 hover:from-purple-500 hover:to-indigo-500',
+    primary: 'bg-gradient-to-r from-purple-600 to-indigo-600 text-on-accent shadow-lg shadow-purple-900/30 hover:shadow-purple-900/50 hover:from-purple-500 hover:to-indigo-500',
     secondary: 'glass glass-hover text-[var(--text-primary)]',
     ghost: 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-white/5',
     danger: 'bg-red-600/20 border border-red-500/30 text-red-400 hover:bg-red-600/30',

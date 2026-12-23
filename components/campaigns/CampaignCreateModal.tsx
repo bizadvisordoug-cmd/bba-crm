@@ -406,7 +406,7 @@ export function CampaignCreateModal({ open, onClose, onCreated }: CampaignCreate
                             <button
                               type="button"
                               onClick={() => updateStep(step.localId, { header_image_url: '' })}
-                              className="absolute top-3 right-3 p-1 rounded-lg bg-black/60 text-white hover:bg-red-500/70 transition-colors"
+                              className="absolute top-3 right-3 p-1 rounded-lg bg-black/60 text-on-accent hover:bg-red-500/70 transition-colors"
                               title="Remove header image"
                             >
                               <X size={12} />

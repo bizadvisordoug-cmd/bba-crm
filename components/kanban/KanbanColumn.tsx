@@ -59,8 +59,8 @@ export function KanbanColumn({ stage, leads, onCardClick }: KanbanColumnProps) {
         style={{
           background: isOver
             ? 'rgba(124,58,237,0.08)'
-            : 'rgba(255,255,255,0.02)',
-          border: `1px solid ${isOver ? 'rgba(124,58,237,0.3)' : 'rgba(255,255,255,0.04)'}`,
+            : 'var(--surface-fainter)',
+          border: `1px solid ${isOver ? 'rgba(124,58,237,0.3)' : 'var(--border-subtle)'}`,
         }}
       >
         <SortableContext items={leads.map(l => l.id)} strategy={verticalListSortingStrategy}>

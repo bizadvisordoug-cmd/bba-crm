@@ -160,7 +160,7 @@ export function CommissionsSettingsPanel() {
             <select
               value={selectedMonth}
               onChange={e => setSelectedMonth(parseInt(e.target.value))}
-              style={{ background: '#1a1f2e', color: '#e2e8f8', border: '1px solid rgba(255,255,255,0.15)', borderRadius: '10px', padding: '7px 12px', fontSize: '13px', cursor: 'pointer' }}
+              style={{ background: 'var(--bg-secondary)', color: 'var(--text-primary)', border: '1px solid var(--border-medium)', borderRadius: '10px', padding: '7px 12px', fontSize: '13px', cursor: 'pointer' }}
             >
               {MONTHS.map((m, i) => (
                 <option key={i} value={i + 1}>{m}</option>
@@ -169,7 +169,7 @@ export function CommissionsSettingsPanel() {
             <select
               value={selectedYear}
               onChange={e => setSelectedYear(parseInt(e.target.value))}
-              style={{ background: '#1a1f2e', color: '#e2e8f8', border: '1px solid rgba(255,255,255,0.15)', borderRadius: '10px', padding: '7px 12px', fontSize: '13px', cursor: 'pointer' }}
+              style={{ background: 'var(--bg-secondary)', color: 'var(--text-primary)', border: '1px solid var(--border-medium)', borderRadius: '10px', padding: '7px 12px', fontSize: '13px', cursor: 'pointer' }}
             >
               {[2024, 2025, 2026, 2027].map(y => (
                 <option key={y} value={y}>{y}</option>
@@ -240,9 +240,9 @@ export function CommissionsSettingsPanel() {
                 onChange={e => setPaymentForm(f => ({ ...f, processor: e.target.value }))}
                 disabled={!!editingPaymentId}
                 style={{
-                  background: '#1a1f2e',
-                  color: '#e2e8f8',
-                  border: '1px solid rgba(255,255,255,0.15)',
+                  background: 'var(--bg-secondary)',
+                  color: 'var(--text-primary)',
+                  border: '1px solid var(--border-medium)',
                   borderRadius: '10px',
                   padding: '8px 12px',
                   width: '100%',
@@ -347,7 +347,7 @@ export function CommissionsSettingsPanel() {
                     value={editingRates[proc.id] ?? ''}
                     onChange={e => setEditingRates(r => ({ ...r, [proc.id]: e.target.value }))}
                     className="w-full h-9 pl-3 pr-7 rounded-xl text-sm text-right"
-                    style={{ background: '#1a1f2e', color: '#e2e8f8', border: '1px solid rgba(255,255,255,0.15)' }}
+                    style={{ background: 'var(--bg-secondary)', color: 'var(--text-primary)', border: '1px solid var(--border-medium)' }}
                   />
                   <Percent size={12} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
                 </div>
