@@ -108,6 +108,7 @@ export const PIPELINE_STAGE_COLORS: Record<PipelineStage, string> = {
 export const STATUS_COLORS: Record<LeadStatus, string> = {
   'Prospect': 'badge-amber',
   'Active Client': 'badge-green',
+  'Previous Client': 'badge-purple',
   'Inactive': 'badge-gray',
 }
 

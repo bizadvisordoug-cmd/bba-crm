@@ -30,6 +30,7 @@ const STAGE_VARIANTS: Record<PipelineStage, BadgeProps['variant']> = {
 const STATUS_VARIANTS: Record<LeadStatus, BadgeProps['variant']> = {
   'Prospect': 'amber',
   'Active Client': 'green',
+  'Previous Client': 'purple',
   'Inactive': 'gray',
 }
 

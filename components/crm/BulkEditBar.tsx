@@ -173,6 +173,7 @@ export function BulkEditBar({
             <option value="">Status…</option>
             <option value="Prospect">Prospect</option>
             <option value="Active Client">Active Client</option>
+            <option value="Previous Client">Previous Client</option>
             <option value="Inactive">Inactive</option>
           </select>
 

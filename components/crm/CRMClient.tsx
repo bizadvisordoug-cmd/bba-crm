@@ -317,6 +317,7 @@ export function CRMClient({ leads: initialLeads, currentUserId, isAdmin, canDele
                   <option value="">All Statuses</option>
                   <option value="Prospect">Prospect</option>
                   <option value="Active Client">Active Client</option>
+                  <option value="Previous Client">Previous Client</option>
                   <option value="Inactive">Inactive</option>
                 </select>
                 <select

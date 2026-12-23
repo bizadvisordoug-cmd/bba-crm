@@ -20,7 +20,7 @@ const LEAD_SELECT =
 const EDITABLE = ['assigned_rep_id', 'pipeline_stage', 'status', 'next_follow_up', 'pos_system'] as const
 type EditableField = typeof EDITABLE[number]
 
-const STATUSES = ['Prospect', 'Active Client', 'Inactive']
+const STATUSES = ['Prospect', 'Active Client', 'Previous Client', 'Inactive']
 
 function validate(changes: Record<string, unknown>): string | null {
   const keys = Object.keys(changes)

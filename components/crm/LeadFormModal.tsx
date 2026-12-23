@@ -416,6 +416,7 @@ export function LeadFormModal({ open, onClose, onCreate, reps, currentUserId, in
                 options={[
                   { value: 'Prospect', label: 'Prospect' },
                   { value: 'Active Client', label: 'Active Client' },
+                  { value: 'Previous Client', label: 'Previous Client' },
                   { value: 'Inactive', label: 'Inactive' },
                 ]}
               />

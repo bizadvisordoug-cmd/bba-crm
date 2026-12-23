@@ -155,9 +155,10 @@ export function MapClient({ leads, reps, isAdmin, canDeleteLeads, currentUserId 
           'circle-opacity': 0.18,
           'circle-color': [
             'match', ['get', 'status'],
-            'Active Client', '#10b981',
-            'Inactive',      '#6b7280',
-            /* Prospect */   '#3b82f6',
+            'Active Client',   '#10b981',
+            'Previous Client', '#a855f7',
+            'Inactive',        '#6b7280',
+            /* Prospect */     '#3b82f6',
           ],
         },
       })
@@ -171,9 +172,10 @@ export function MapClient({ leads, reps, isAdmin, canDeleteLeads, currentUserId 
           'circle-radius': 14,
           'circle-color': [
             'match', ['get', 'status'],
-            'Active Client', '#10b981',
-            'Inactive',      '#6b7280',
-            /* Prospect */   '#3b82f6',
+            'Active Client',   '#10b981',
+            'Previous Client', '#a855f7',
+            'Inactive',        '#6b7280',
+            /* Prospect */     '#3b82f6',
           ],
           'circle-stroke-width': 2,
           'circle-stroke-color': 'rgba(255,255,255,0.3)',
@@ -378,6 +380,7 @@ export function MapClient({ leads, reps, isAdmin, canDeleteLeads, currentUserId 
                     <option value="">All</option>
                     <option value="Prospect">Prospect</option>
                     <option value="Active Client">Active Client</option>
+                    <option value="Previous Client">Previous Client</option>
                     <option value="Inactive">Inactive</option>
                   </select>
                 </div>
@@ -400,8 +403,9 @@ export function MapClient({ leads, reps, isAdmin, canDeleteLeads, currentUserId 
                 <div className="space-y-2">
                   {([
                     { label: 'Prospect',      color: '#3b82f6' },
-                    { label: 'Active Client', color: '#10b981' },
-                    { label: 'Inactive',      color: '#6b7280' },
+                    { label: 'Active Client',   color: '#10b981' },
+                    { label: 'Previous Client', color: '#a855f7' },
+                    { label: 'Inactive',        color: '#6b7280' },
                   ] as const).map(({ label, color }) => (
                     <div key={label} className="flex items-center gap-2">
                       <div className="w-3 h-3 rounded-full" style={{ background: color }} />

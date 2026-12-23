@@ -32,7 +32,7 @@ export type PipelineStage =
   | 'Active Client'
   | 'Lost'
 
-export type LeadStatus = 'Prospect' | 'Active Client' | 'Inactive'
+export type LeadStatus = 'Prospect' | 'Active Client' | 'Previous Client' | 'Inactive'
 
 export type POSSystem =
   | 'Shift4 Dine'
