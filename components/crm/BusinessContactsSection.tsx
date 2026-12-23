@@ -9,7 +9,9 @@ import { describeError } from '@/lib/supabase-errors'
 import { formatPhoneNumber } from '@/lib/utils'
 import { Star, Trash2, Plus, X, Phone, Mail } from 'lucide-react'
 
-export const CONTACT_ROLES = ['Owner', 'Manager', 'Partner', 'Hostess', 'Other'] as const
+// Mirrors the CHECK constraint on business_contacts.role — migration 044.
+// Adding one here without widening that constraint first makes the save fail.
+export const CONTACT_ROLES = ['Owner', 'Manager', 'Partner', 'Hostess', 'Bartender', 'Server', 'Other'] as const
 export type ContactRole = (typeof CONTACT_ROLES)[number]
 
 const ROLE_OPTIONS = CONTACT_ROLES.map(r => ({ value: r, label: r }))
