@@ -22,18 +22,15 @@ interface LeadFormModalProps {
   initialData?: Partial<Lead>
 }
 
-export function LeadFormModal({ open, onClose, onCreate, reps, currentUserId, initialData }: LeadFormModalProps) {
-  const supabase = createClient()
-  const [step, setStep] = useState(1)
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState('')
-  const [people, setPeople] = useState<Person[]>([])
-  const [businesses, setBusinesses] = useState<Business[]>([])
-  const [peopleLoading, setPeopleLoading] = useState(false)
-  const [businessesLoading, setBusinessesLoading] = useState(false)
-  const [posSystems, setPosSystems] = useState<string[]>([])
-
-  const [form, setForm] = useState({
+/**
+ * The form's starting state, rebuilt on every open.
+ *
+ * This is a function rather than a constant because the modal stays mounted
+ * between opens: the fields keep whatever was typed into them until something
+ * puts them back, so each open calls this to start from a clean lead.
+ */
+function buildInitialForm(initialData: Partial<Lead> | undefined, currentUserId: string) {
+  return {
     owner_id: initialData?.owner_id || '',
     business_id: initialData?.business_id || '',
     new_owner_name: '',
@@ -65,13 +62,35 @@ export function LeadFormModal({ open, onClose, onCreate, reps, currentUserId, in
     pipeline_stage: initialData?.pipeline_stage || 'New Lead',
     status: initialData?.status || 'Prospect',
     notes: initialData?.notes || '',
-  })
+  }
+}
+
+export function LeadFormModal({ open, onClose, onCreate, reps, currentUserId, initialData }: LeadFormModalProps) {
+  const supabase = createClient()
+  const [step, setStep] = useState(1)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  const [people, setPeople] = useState<Person[]>([])
+  const [businesses, setBusinesses] = useState<Business[]>([])
+  const [peopleLoading, setPeopleLoading] = useState(false)
+  const [businessesLoading, setBusinessesLoading] = useState(false)
+  const [posSystems, setPosSystems] = useState<string[]>([])
+
+  const [form, setForm] = useState(() => buildInitialForm(initialData, currentUserId))
+
 
   useEffect(() => {
     if (!open) {
       setStep(1)
       return
     }
+    // Every open starts a blank lead. React keeps this component mounted
+    // between opens, so the state from the lead saved a moment ago is still
+    // in the fields unless it is rebuilt here — which is how a new lead ended
+    // up wearing the previous one's phone number, address and notes.
+    setForm(buildInitialForm(initialData, currentUserId))
+    setStep(1)
+    setError('')
     // Load people and businesses when modal opens
     const loadData = async () => {
       setPeopleLoading(true)
@@ -88,23 +107,21 @@ export function LeadFormModal({ open, onClose, onCreate, reps, currentUserId, in
   }, [open])
 
   useEffect(() => {
-    // Load businesses when owner changes
-    if (!form.owner_id) {
-      setBusinesses([])
-      return
-    }
+    // Every business, not just the selected owner's. The business is now the
+    // required half of a lead and the owner the optional one, so the list has
+    // to be usable before any owner has been chosen.
+    if (!open) return
     const loadBusinesses = async () => {
       setBusinessesLoading(true)
       const { data } = await supabase
         .from('businesses')
         .select('*')
-        .eq('owner_id', form.owner_id)
         .order('business_name')
       setBusinesses(data || [])
       setBusinessesLoading(false)
     }
     loadBusinesses()
-  }, [form.owner_id])
+  }, [open])
 
   const set = (k: string, v: string | boolean) => setForm(f => ({ ...f, [k]: v }))
 
@@ -112,15 +129,10 @@ export function LeadFormModal({ open, onClose, onCreate, reps, currentUserId, in
     e.preventDefault()
     setError('')
 
-    // Require owner: either select existing or fill in name for new one
-    if (!form.owner_id && !form.new_owner_name.trim()) {
-      setError('Provide an owner name or select an existing owner')
-      return
-    }
-    // Business is only required when an existing owner is selected
-    // (business section is hidden when creating a new owner)
-    if (form.owner_id && !form.business_id && !form.new_business_name.trim()) {
-      setError('Select an existing business or provide a name for a new one')
+    // A lead is a business. The owner is whoever is eventually spoken to and
+    // is often unknown on a first drive-by, so only the business is required.
+    if (!form.business_id && !form.new_business_name.trim()) {
+      setError('Provide a business name or select an existing business')
       return
     }
 
@@ -149,8 +161,8 @@ export function LeadFormModal({ open, onClose, onCreate, reps, currentUserId, in
       let ownerId = form.owner_id
       let businessId = form.business_id
 
-      // Create new owner if needed
-      if (!ownerId && form.new_owner_name) {
+      // Create new owner only if one was actually named — it is optional now.
+      if (!ownerId && form.new_owner_name.trim()) {
         const { data: newOwner, error: ownerErr } = await supabase
           .from('people')
           .insert({
@@ -164,12 +176,14 @@ export function LeadFormModal({ open, onClose, onCreate, reps, currentUserId, in
         ownerId = newOwner.id
       }
 
-      // Create new business if needed
-      if (!businessId && form.new_business_name && ownerId) {
+      // Create new business if needed. This no longer waits on an owner:
+      // businesses.owner_id is nullable, and requiring one here would have
+      // silently dropped the business name on every lead entered without one.
+      if (!businessId && form.new_business_name.trim()) {
         const { data: newBusiness, error: businessErr } = await supabase
           .from('businesses')
           .insert({
-            owner_id: ownerId,
+            owner_id: ownerId || null,
             business_name: form.new_business_name,
             address: form.new_business_address || null,
             city: form.new_business_city || null,
@@ -181,6 +195,12 @@ export function LeadFormModal({ open, onClose, onCreate, reps, currentUserId, in
           .single()
         if (businessErr) throw businessErr
         businessId = newBusiness.id
+      }
+
+      // An existing business already knows who owns it. If no owner was picked
+      // for the lead, inherit the business's rather than leaving it dangling.
+      if (!ownerId && businessId) {
+        ownerId = businesses.find(b => b.id === businessId)?.owner_id || ''
       }
 
       // Populate legacy scalar columns so map / CRM list work without join
@@ -276,10 +296,38 @@ export function LeadFormModal({ open, onClose, onCreate, reps, currentUserId, in
     <Modal open={open} onClose={onClose} title={step === 1 ? 'Add New Lead — Step 1: Owner & Business' : 'Add New Lead — Step 2: Lead Details'} size="xl">
       {step === 1 ? (
         <form onSubmit={handleStep1Submit} className="space-y-5">
-          {/* Select Owner */}
+          {/* Business comes first because it is the half that is required. A
+              lead is a place of business; whoever owns it is often not known
+              on a first visit, so that question follows rather than blocks. */}
           <div>
             <h3 className="text-xs font-semibold uppercase tracking-wider mb-3" style={{ color: 'var(--text-muted)' }}>
-              Owner
+              Business
+            </h3>
+            <div className="space-y-3">
+              <SearchableSelect
+                label="Select Existing Business"
+                value={form.business_id}
+                onChange={e => set('business_id', e)}
+                options={[{ value: '', label: 'Create new business' }, ...businesses.map(b => ({ value: b.id, label: b.business_name }))]}
+                disabled={businessesLoading}
+              />
+              {!form.business_id && (
+                <div className="grid grid-cols-2 gap-3 p-3 rounded-lg bg-white/[0.03] border border-white/[0.06]">
+                  <Input label="Business Name *" value={form.new_business_name} onChange={e => set('new_business_name', e.target.value)} className="col-span-2" />
+                  <Input label="Industry" value={form.new_business_industry} onChange={e => set('new_business_industry', e.target.value)} />
+                  <Input label="Street Address" value={form.new_business_address} onChange={e => set('new_business_address', e.target.value)} />
+                  <Input label="City" value={form.new_business_city} onChange={e => set('new_business_city', e.target.value)} />
+                  <Input label="State" value={form.new_business_state} onChange={e => set('new_business_state', e.target.value)} />
+                  <Input label="Zip" value={form.new_business_zip} onChange={e => set('new_business_zip', e.target.value)} />
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Owner — optional, and can be filled in later from the drawer. */}
+          <div>
+            <h3 className="text-xs font-semibold uppercase tracking-wider mb-3" style={{ color: 'var(--text-muted)' }}>
+              Owner <span className="normal-case tracking-normal font-normal">(optional)</span>
             </h3>
             <div className="space-y-3">
               <SearchableSelect
@@ -290,42 +338,13 @@ export function LeadFormModal({ open, onClose, onCreate, reps, currentUserId, in
               />
               {!form.owner_id && (
                 <div className="grid grid-cols-3 gap-3 p-3 rounded-lg bg-white/[0.03] border border-white/[0.06]">
-                  <Input label="Name *" value={form.new_owner_name} onChange={e => set('new_owner_name', e.target.value)} />
+                  <Input label="Name" value={form.new_owner_name} onChange={e => set('new_owner_name', e.target.value)} placeholder="Optional" />
                   <Input label="Phone" value={form.new_owner_phone} onChange={e => set('new_owner_phone', e.target.value)} />
                   <Input label="Email" type="email" value={form.new_owner_email} onChange={e => set('new_owner_email', e.target.value)} />
-                  <Input label="Business Name" value={form.new_business_name} onChange={e => set('new_business_name', e.target.value)} className="col-span-3" placeholder="Optional — can be added later" />
                 </div>
               )}
             </div>
           </div>
-
-          {/* Select Business */}
-          {form.owner_id && (
-            <div>
-              <h3 className="text-xs font-semibold uppercase tracking-wider mb-3" style={{ color: 'var(--text-muted)' }}>
-                Business
-              </h3>
-              <div className="space-y-3">
-                <SearchableSelect
-                  label="Select Existing Business"
-                  value={form.business_id}
-                  onChange={e => set('business_id', e)}
-                  options={[{ value: '', label: 'Create new business' }, ...businesses.map(b => ({ value: b.id, label: b.business_name }))]}
-                  disabled={businessesLoading}
-                />
-                {!form.business_id && (
-                  <div className="grid grid-cols-2 gap-3 p-3 rounded-lg bg-white/[0.03] border border-white/[0.06]">
-                    <Input label="Business Name *" value={form.new_business_name} onChange={e => set('new_business_name', e.target.value)} className="col-span-2" />
-                    <Input label="Industry" value={form.new_business_industry} onChange={e => set('new_business_industry', e.target.value)} />
-                    <Input label="Street Address" value={form.new_business_address} onChange={e => set('new_business_address', e.target.value)} />
-                    <Input label="City" value={form.new_business_city} onChange={e => set('new_business_city', e.target.value)} />
-                    <Input label="State" value={form.new_business_state} onChange={e => set('new_business_state', e.target.value)} />
-                    <Input label="Zip" value={form.new_business_zip} onChange={e => set('new_business_zip', e.target.value)} />
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
 
           {error && <p className="text-sm text-red-400">{error}</p>}
 
@@ -334,12 +353,7 @@ export function LeadFormModal({ open, onClose, onCreate, reps, currentUserId, in
             <Button
               type="submit"
               variant="primary"
-              disabled={
-                // Must have owner: existing selection OR new name filled
-                (!form.owner_id && !form.new_owner_name.trim()) ||
-                // Business only required when picking an existing owner
-                (!!form.owner_id && !form.business_id && !form.new_business_name.trim())
-              }
+              disabled={!form.business_id && !form.new_business_name.trim()}
             >
               Next <ChevronRight size={14} className="ml-1" />
             </Button>
