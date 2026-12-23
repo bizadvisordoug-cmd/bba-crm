@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { LayoutDashboard, Users, Columns3, MapPin, Mail, Calendar } from 'lucide-react'
+import { LayoutDashboard, Users, Columns3, MapPin, Mail, Calendar, Settings } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 const navItems = [
@@ -11,7 +11,10 @@ const navItems = [
   { href: '/kanban', label: 'Board', icon: Columns3 },
   { href: '/map', label: 'Map', icon: MapPin },
   { href: '/campaigns', label: 'Email', icon: Mail },
-  { href: '/calendar', label: 'Calendar', icon: Calendar },
+  { href: '/calendar', label: 'Cal', icon: Calendar },
+  // Without this a phone cannot reach Settings at all — no link anywhere —
+  // so everything that lives there, the theme switch included, was desktop-only.
+  { href: '/settings', label: 'Settings', icon: Settings },
 ]
 
 export function MobileNav() {
@@ -19,7 +22,7 @@ export function MobileNav() {
 
   return (
     <nav
-      className="fixed bottom-0 left-0 right-0 z-40 lg:hidden flex items-center justify-around px-2 py-2 safe-bottom"
+      className="fixed bottom-0 left-0 right-0 z-40 lg:hidden flex items-center justify-around px-1 py-2 safe-bottom"
       style={{
         background: 'var(--chrome-bg)',
         borderTop: '1px solid var(--chrome-border)',
@@ -33,7 +36,7 @@ export function MobileNav() {
             key={href}
             href={href}
             className={cn(
-              'flex flex-col items-center gap-1 py-1 px-3 rounded-xl transition-all',
+              'flex flex-col items-center gap-1 py-1 px-1.5 rounded-xl transition-all',
               active ? 'text-purple-400' : 'text-[var(--text-muted)]'
             )}
           >

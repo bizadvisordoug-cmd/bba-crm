@@ -277,14 +277,17 @@ export function SettingsClient({ profile: initialProfile, allUsers, isAdmin }: S
         }
       />
 
-      <div className="flex gap-6">
+      {/* Stacks below lg: a fixed 11rem nav beside the card left ~175px for
+          content on a phone, so the card ran off the right edge. The tab list
+          becomes a scrollable row there instead of a column. */}
+      <div className="flex flex-col lg:flex-row gap-4 lg:gap-6">
         {/* Sidebar nav */}
-        <div className="w-44 flex-shrink-0 space-y-1">
+        <div className="w-full lg:w-44 flex-shrink-0 flex lg:block gap-1 lg:space-y-1 overflow-x-auto pb-1 lg:pb-0">
           {tabs.map(({ key, label, icon: Icon }) => (
             <button
               key={key}
               onClick={() => setActiveTab(key as any)}
-              className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm transition-all text-left ${
+              className={`w-auto lg:w-full flex-shrink-0 lg:flex-shrink flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm transition-all text-left whitespace-nowrap ${
                 activeTab === key
                   ? 'bg-white/[0.08] text-white'
                   : 'text-[var(--text-secondary)] hover:text-white hover:bg-white/[0.04]'
